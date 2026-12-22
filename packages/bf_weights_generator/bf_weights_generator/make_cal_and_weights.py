@@ -237,7 +237,10 @@ class RecipeParams:
     with the same frequency config, freq order, int8 scale and slot truncation
     as the grid. Used for factorial beam sets that hold the pointing fixed and
     vary the calibration or the antenna set (casm-wiki
-    b0329-factorial-2026-09-04.md). The remaining grid beams are untouched."""
+    b0329-factorial-2026-09-04.md). The remaining grid beams are untouched.
+    Optional key ``pols``: [0], [1] or [0, 1] (default). A one-pol cell keeps
+    that pol's weights and sets every weight of the other pol to 0; it needs
+    a layout with a pol column."""
 
     track_sources: Sequence[str] = field(default_factory=list)
     track_date: Optional[str] = None
@@ -344,6 +347,10 @@ def validate_params(params: RecipeParams, active_antennas,
         if not 0 <= c["beam"] < params.n_beams:
             raise ValueError(f"fixed cell {c['label']!r} targets beam "
                              f"{c['beam']}, outside [0, {params.n_beams})")
+        if c["pols"] != [0, 1] and pols == [None]:
+            raise ValueError(f"fixed cell {c['label']!r} asks for pols "
+                             f"{c['pols']}, but layout {params.layout_csv} "
+                             f"has no pol column")
         for p in pols:
             path = pol_path(c["cal_path"], p)
             if not os.path.exists(path):
@@ -727,6 +734,7 @@ def build_weights(params: RecipeParams, arr, grid, cal_file, out_path,
 # ---------------------------------------------------------------------------
 
 FIXED_CELL_KEYS = ("beam", "alt_deg", "az_deg", "cal_path", "antennas", "label")
+FIXED_CELL_OPTIONAL_KEYS = ("pols",)
 
 FIXED_CELL_PHASE_TOL_DEG = 1.75
 """int8 phase floor at |w| = 127. One LSB on the imaginary axis is
@@ -743,12 +751,24 @@ def normalise_fixed_cells(cells) -> List[dict]:
         if missing:
             raise ValueError(f"fixed_cells[{i}] is missing {missing}; each "
                              f"cell needs {list(FIXED_CELL_KEYS)}")
+        # A misspelt key (say "pol") would otherwise build a both-pol beam.
+        unknown = sorted(set(c) - set(FIXED_CELL_KEYS) - set(FIXED_CELL_OPTIONAL_KEYS))
+        if unknown:
+            raise ValueError(f"fixed_cells[{i}] has unknown keys {unknown}; "
+                             f"allowed: {list(FIXED_CELL_KEYS + FIXED_CELL_OPTIONAL_KEYS)}")
+        pols = c.get("pols", [0, 1])
+        if (not isinstance(pols, (list, tuple)) or not pols
+                or any(p not in (0, 1) for p in pols)
+                or len(set(pols)) != len(pols)):
+            raise ValueError(f"fixed cell {c['label']!r} has pols {pols!r}; "
+                             f"use [0], [1] or [0, 1]")
         out.append(dict(beam=int(c["beam"]),
                         alt_deg=float(c["alt_deg"]),
                         az_deg=float(c["az_deg"]),
                         cal_path=str(c["cal_path"]),
                         antennas=sorted(int(a) for a in c["antennas"]),
-                        label=str(c["label"])))
+                        label=str(c["label"]),
+                        pols=sorted(int(p) for p in pols)))
     beams = [c["beam"] for c in out]
     dup = sorted({b for b in beams if beams.count(b) > 1})
     if dup:
@@ -795,27 +815,40 @@ def build_fixed_cell_block(params: RecipeParams, mapping, cell):
     17-antenna config against a 15-antenna cal would abort rather than pad.
     Antennas outside the cell are then zeroed EXPLICITLY on the int8 block, so
     the guarantee holds whatever the library does internally.
+
+    A one-pol cell (``pols`` [0] or [1]) is built as a both-pol cell and then
+    has the other pol zeroed on the int8 block, so the kept pol is
+    byte-identical to that pol of the both-pol cell.
     """
     from bf_weights_generator.snap_weights import Array64Config, generate_combined_weights
     from bf_weights_generator.weights import StationaryPointing
     from bf_weights_generator.config import FrequencyConfig
 
     ants = cell["antennas"]
+    pols = layout_pols(mapping)
+    if cell["pols"] != [0, 1] and pols == [None]:
+        raise ValueError(f"fixed cell {cell['label']!r} asks for pols "
+                         f"{cell['pols']}, but layout {params.layout_csv} "
+                         f"has no pol column")
+    # A dual-pol mapping lists active antennas per pol; one pol's view names
+    # each antenna once.
+    pol = pols[0]
     # with_inactive() is relative to the LAYOUT's active set, not to the run's
     # antenna list, so the exclusion set has to be built from the mapping.
     cell_map = mapping.with_inactive(
-        sorted(set(mapping.active_antennas()) - set(ants)))
+        sorted(set(pol_view(mapping, pol).active_antennas()) - set(ants)))
     arr = Array64Config.from_antenna_mapping(cell_map)
-    if sorted(cell_map.active_antennas()) != ants:
+    active = sorted(pol_view(cell_map, pol).active_antennas())
+    if active != ants:
         raise ValueError(
             f"fixed cell '{cell['label']}': layout {params.layout_csv} leaves "
-            f"{sorted(cell_map.active_antennas())} active, not {ants}")
+            f"{active} active, not {ants}")
 
     pointing = StationaryPointing(alt_deg=cell["alt_deg"],
                                   az_deg=cell["az_deg"], name=cell["label"])
     comb = generate_combined_weights(
         [pointing], arr,
-        cal_weights=load_cals(cell["cal_path"], layout_pols(mapping)),
+        cal_weights=load_cals(cell["cal_path"], pols),
         freq_config=FrequencyConfig.layout_64ant(),
         freq_order=FREQ_ORDER)
     block = comb.to_int8(scale_factor=SCALE_FACTOR).weights_int8[..., :N_CB_SLOTS]
@@ -824,6 +857,9 @@ def build_fixed_cell_block(params: RecipeParams, mapping, cell):
     zero = [p for p in range(N_CB_SLOTS) if p not in keep]
     block = np.array(block)                       # (2, n_chan, 2, 1, n_cb)
     block[..., zero] = 0
+    for p in (0, 1):
+        if p not in cell["pols"]:
+            block[:, :, p] = 0
     return block[:, :, :, 0, :], keep
 
 
@@ -852,13 +888,16 @@ def apply_fixed_cells(params: RecipeParams, mapping, weights_file, cells,
             block, keep = build_fixed_cell_block(params, mapping, cell)
             W[:, :, :, b, :] = block
             nz = int(np.count_nonzero(np.abs(block).max(axis=(0, 1, 2))))
+            pols = " ".join(str(p) for p in cell["pols"])
             print(f"  beam {b:3d} {cell['label']:28s} alt {cell['alt_deg']:6.2f} "
-                  f"az {cell['az_deg']:6.2f}  {len(cell['antennas']):2d} ant, "
+                  f"az {cell['az_deg']:6.2f}  pols {pols:3s}  "
+                  f"{len(cell['antennas']):2d} ant, "
                   f"{nz} CB slots populated  cal {os.path.basename(cell['cal_path'])}",
                   flush=True)
             rows.append(dict(beam=b, label=cell["label"],
                              alt_deg=cell["alt_deg"], az_deg=cell["az_deg"],
                              cal_path=cell["cal_path"],
+                             pols=list(cell["pols"]),
                              n_ant=len(cell["antennas"]),
                              antennas=list(cell["antennas"]),
                              cb_slots=keep, n_slots_populated=nz,
@@ -870,8 +909,8 @@ def apply_fixed_cells(params: RecipeParams, mapping, weights_file, cells,
 def write_beam_manifest(params: RecipeParams, weights_file, cells) -> str:
     """BEAM_MANIFEST_<tag>.csv next to the weights file: one row per beam.
 
-    Grid beams carry label "grid" and the primary cal; fixed cells carry their
-    own label, cal and antenna list.
+    Grid beams carry label "grid", the primary cal and both pols; fixed cells
+    carry their own label, cal, antenna list and pols.
     """
     import csv
     import h5py
@@ -886,14 +925,16 @@ def write_beam_manifest(params: RecipeParams, weights_file, cells) -> str:
     with open(path, "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["beam", "label", "alt_deg", "az_deg", "cal_path",
-                    "n_ant", "antennas"])
+                    "n_ant", "antennas", "pols"])
         for b in range(len(alt)):
             c = by_beam.get(b)
             label = c["label"] if c else "grid"
             cal = c["cal_path"] if c else (params.cal_path or "")
             ants = c["antennas"] if c else grid_ants
+            pols = c["pols"] if c else [0, 1]
             w.writerow([b, label, f"{float(alt[b]):.4f}", f"{float(az[b]):.4f}",
-                        cal, len(ants), " ".join(str(a) for a in ants)])
+                        cal, len(ants), " ".join(str(a) for a in ants),
+                        " ".join(str(p) for p in pols)])
     print(f"  wrote {path}", flush=True)
     return path
 
@@ -904,27 +945,35 @@ def fixed_cell_section(cells, manifest_path, report):
              "other beam is an unmodified grid beam built from the primary "
              "cal. Beam manifest (one row per beam): "
              f"`{manifest_path}`.", "",
-             "| beam | label | alt_deg | az_deg | cal | n_ant | antennas |",
-             "|---|---|---|---|---|---|---|"]
+             "| beam | label | alt_deg | az_deg | pols | cal | n_ant | "
+             "antennas |",
+             "|---|---|---|---|---|---|---|---|"]
     for c in cells:
         lines.append(f"| {c['beam']} | {c['label']} | {c['alt_deg']:.2f} | "
-                     f"{c['az_deg']:.2f} | `{c['cal_path']}` | {c['n_ant']} | "
+                     f"{c['az_deg']:.2f} | "
+                     f"{' '.join(str(p) for p in c['pols'])} | "
+                     f"`{c['cal_path']}` | {c['n_ant']} | "
                      f"{' '.join(str(a) for a in c['antennas'])} |")
     pairs = report.get("fixed_cell_phase_pairs") or []
     if pairs:
         lines += ["", f"Same-pointing int8 phase difference on shared antenna "
-                      f"slots. Cells sharing a cal file must agree to within "
-                      f"the int8 floor {FIXED_CELL_PHASE_TOL_DEG} deg; cells "
-                      f"on different cals are reported, not asserted.", "",
-                  "| beams | pointing | same cal | shared slots | median |diff| "
-                  "| max |diff| | verdict |",
-                  "|---|---|---|---|---|---|---|"]
+                      f"slots and pols. Cells sharing a cal file must agree "
+                      f"to within the int8 floor {FIXED_CELL_PHASE_TOL_DEG} "
+                      f"deg; cells on different cals are reported, not "
+                      f"asserted.", "",
+                  "| beams | pointing | same cal | shared pols | shared slots "
+                  "| median abs diff | max abs diff | verdict |",
+                  "|---|---|---|---|---|---|---|---|"]
         for r in pairs:
-            verdict = ("n/a (different cals)" if r["pass"] is None
-                       else ("PASS" if r["pass"] else "FAIL"))
+            if r["pass"] is None:
+                verdict = ("n/a (no shared pol)" if not r["shared_pols"]
+                           else "n/a (different cals)")
+            else:
+                verdict = "PASS" if r["pass"] else "FAIL"
             lines.append(
                 f"| {r['beam_a']} vs {r['beam_b']} | alt {r['alt_deg']:.2f} "
                 f"az {r['az_deg']:.2f} | {r['same_cal']} | "
+                f"{' '.join(str(p) for p in r['shared_pols']) or '-'} | "
                 f"{r['n_shared_slots']} | {r['median_abs_deg']:.2f} deg | "
                 f"{r['max_abs_deg']:.2f} deg | {verdict} |")
     return ("Fixed cells (per-beam calibration/antenna overrides)",
@@ -945,16 +994,18 @@ def _slot_phase_deg(block):
 def verify_fixed_cells(weights_file, cells, report):
     """Zeroing + same-pointing phase-difference check on the fixed cells.
 
-    (i) every CB slot outside a cell's antenna list is exactly zero;
+    (i) every CB slot outside a cell's antenna list, and every slot of a pol
+        the cell drops, is exactly zero;
     (ii) for every pair of cells at the same (alt, az): if the two share a cal
-         file the int8 phase difference on shared slots must be within
-         FIXED_CELL_PHASE_TOL_DEG, otherwise the per-slot difference is
+         file the int8 phase difference on shared slots and pols must be
+         within FIXED_CELL_PHASE_TOL_DEG, otherwise the per-slot difference is
          reported and nothing is asserted (different cals legitimately differ).
+         A pair with no pol in common is reported, not asserted.
     """
     import h5py
 
     print("\n[verify fixed cells]", flush=True)
-    blocks, live = {}, {}
+    blocks, live, stray = {}, {}, {}
     with h5py.File(weights_file, "r") as f:
         W = f["weights_int8"]
         for c in cells:
@@ -962,6 +1013,8 @@ def verify_fixed_cells(weights_file, cells, report):
             ph, good = _slot_phase_deg(blk)
             blocks[c["beam"]] = ph
             live[c["beam"]] = good
+            stray[c["beam"]] = [p for p in (0, 1)
+                                if p not in c["pols"] and np.any(blk[:, :, p])]
 
     zero_rows = []
     for c in cells:
@@ -969,19 +1022,30 @@ def verify_fixed_cells(weights_file, cells, report):
         bad = [p for p in range(N_CB_SLOTS)
                if p not in keep and live[c["beam"]][:, p].any()]
         zero_rows.append(dict(beam=c["beam"], label=c["label"],
+                              pols=list(c["pols"]),
                               n_zeroed=N_CB_SLOTS - len(keep),
-                              nonzero_outside_cell=bad))
+                              nonzero_outside_cell=bad,
+                              nonzero_dropped_pols=stray[c["beam"]]))
         if bad:
             raise RuntimeError(
                 f"fixed cell '{c['label']}' (beam {c['beam']}) has nonzero "
                 f"weights on CB slots {bad}, which are not in its antenna "
                 f"list {c['antennas']}")
+        if stray[c["beam"]]:
+            raise RuntimeError(
+                f"fixed cell '{c['label']}' (beam {c['beam']}) carries pols "
+                f"{c['pols']} but has nonzero weights on pol "
+                f"{stray[c['beam']]}")
     print(f"  zeroing: {len(cells)}/{len(cells)} cells have exactly zero "
-          f"outside their antenna list", flush=True)
+          f"outside their antenna list and pols", flush=True)
+    for c in cells:
+        print(f"    beam {c['beam']:3d} {c['label']:28s} pols "
+              f"{' '.join(str(p) for p in c['pols'])}", flush=True)
 
     pairs = []
     print(f"  {'beam_a':>6} {'beam_b':>6} {'alt':>6} {'az':>6} {'same_cal':>8} "
-          f"{'n_slot':>6} {'med_dphi':>9} {'max_dphi':>9}", flush=True)
+          f"{'pols':>4} {'n_slot':>6} {'med_dphi':>9} {'max_dphi':>9}",
+          flush=True)
     for i, a in enumerate(cells):
         for b in cells[i + 1:]:
             if (a["alt_deg"], a["az_deg"]) != (b["alt_deg"], b["az_deg"]):
@@ -989,6 +1053,9 @@ def verify_fixed_cells(weights_file, cells, report):
             shared = sorted(set(a["cb_slots"]) & set(b["cb_slots"]))
             same_cal = (os.path.realpath(a["cal_path"])
                         == os.path.realpath(b["cal_path"]))
+            # A dropped pol is all zero (checked above), so the live masks
+            # below already restrict the comparison to these pols.
+            shared_pols = [p for p in a["pols"] if p in b["pols"]]
             per_slot = []
             for p in shared:
                 m = live[a["beam"]][:, p] & live[b["beam"]][:, p]
@@ -1005,15 +1072,18 @@ def verify_fixed_cells(weights_file, cells, report):
             row = dict(beam_a=a["beam"], beam_b=b["beam"],
                        label_a=a["label"], label_b=b["label"],
                        alt_deg=a["alt_deg"], az_deg=a["az_deg"],
-                       same_cal=bool(same_cal), n_shared_slots=len(per_slot),
+                       same_cal=bool(same_cal), shared_pols=shared_pols,
+                       n_shared_slots=len(per_slot),
                        median_abs_deg=med, max_abs_deg=worst,
                        tol_deg=FIXED_CELL_PHASE_TOL_DEG,
                        per_slot=per_slot)
-            row["pass"] = bool(worst <= FIXED_CELL_PHASE_TOL_DEG) if same_cal else None
+            row["pass"] = (bool(worst <= FIXED_CELL_PHASE_TOL_DEG)
+                           if same_cal and shared_pols else None)
             pairs.append(row)
             print(f"  {a['beam']:6d} {b['beam']:6d} {a['alt_deg']:6.2f} "
-                  f"{a['az_deg']:6.2f} {str(same_cal):>8} {len(per_slot):6d} "
-                  f"{med:9.3f} {worst:9.3f}"
+                  f"{a['az_deg']:6.2f} {str(same_cal):>8} "
+                  f"{' '.join(str(p) for p in shared_pols) or '-':>4} "
+                  f"{len(per_slot):6d} {med:9.3f} {worst:9.3f}"
                   + ("  FAIL" if row["pass"] is False else ""), flush=True)
 
     failed = [r for r in pairs if r["pass"] is False]
@@ -1066,7 +1136,8 @@ def verify(params: RecipeParams, weights_file, cal_file, grid_meta, report,
     """Pointing stats, int8 sanity, cal-division coherence, nearest beams.
 
     ``fixed_cells`` are the rows returned by apply_fixed_cells(); when present
-    they get the zeroing and same-pointing phase-difference check on top.
+    they get the zeroing and same-pointing phase-difference check on top, and
+    the pointing fit skips the pol a one-pol cell drops.
     """
     import h5py
     from bf_weights_generator.snap_weights import load_calibration_weights
@@ -1104,6 +1175,10 @@ def verify(params: RecipeParams, weights_file, cal_file, grid_meta, report,
 
     # ---- cal-division pointing coherence -------------------------------
     rows = []
+    skipped = []
+    # A one-pol fixed cell has no weights on its other pol to fit.
+    zeroed = {(p, c["beam"]) for c in fixed_cells for p in (0, 1)
+              if p not in c["pols"]}
     if not params.verify_pointing:
         print("  pointing fit SKIPPED (verify_pointing=False)", flush=True)
     else:
@@ -1117,6 +1192,11 @@ def verify(params: RecipeParams, weights_file, cal_file, grid_meta, report,
         for p in pols:
             calw = load_calibration_weights(pol_path(cal_file, p))
             for b in beams:
+                if (p, b) in zeroed:
+                    skipped.append(dict(pol=p, beam=b))
+                    print(f"  {p:3d} {b:5d}  skipped: fixed cell with pol "
+                          f"{p} zeroed", flush=True)
+                    continue
                 r = rv.fit_beam(weights_file, b, meta, calw,
                                 pol=0 if p is None else p)
                 daz = (r["fit_az"] - r["stated_az"] + 180) % 360 - 180
@@ -1132,6 +1212,7 @@ def verify(params: RecipeParams, weights_file, cal_file, grid_meta, report,
                                                               np.floating))
                                    else v)
                                for k, v in r.items()} for r in rows]
+    report["pointing_fit_skipped"] = skipped
 
     # ---- nearest-beam table --------------------------------------------
     targets = [(str(n), float(a), float(z)) for n, a, z in params.nearest_targets]
