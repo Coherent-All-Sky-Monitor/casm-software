@@ -271,8 +271,7 @@ def _plot_two_panel(sources_data, beam_alt, beam_az, fwhm_ew, fwhm_ns,
         import matplotlib.pyplot as _plt
         _plt.colorbar(pc, ax=ax_zen, fraction=0.04, pad=0.02,
                       label="best-beam exact response")
-        cov_note = (f" | background: best-beam exact response "
-                    f"(worst {best.min():.2f})")
+        cov_note = f"\nbackground: best-beam exact response (worst {best.min():.2f})"
         ax_zen.plot(xs, ys, ".", color="red", markersize=2, zorder=3)
     else:
         for i in range(len(beam_alt)):
@@ -335,10 +334,10 @@ def _plot_two_panel(sources_data, beam_alt, beam_az, fwhm_ew, fwhm_ns,
     ax_zen.set_xlim(-lim, lim); ax_zen.set_ylim(-lim, lim)
     ax_zen.set_aspect("equal")
     ax_zen.set_xlabel("← West     East →"); ax_zen.set_ylabel("← South     North →")
-    ax_zen.set_title("Beam grid: Zenithal projection", fontweight="bold")
+    ax_zen.set_title("Beam grid: Zenithal projection", fontweight="bold", pad=22)
     ax_zen.text(0.02, 0.02,
-                f"{len(beam_alt)} beams | hit ellipses = per-beam half-power "
-                "extents (exact array factor)" + cov_note,
+                f"{len(beam_alt)} beams; ellipses: half-power extent of each "
+                "hit beam (exact array factor)" + cov_note,
                 transform=ax_zen.transAxes, fontsize=8,
                 bbox=dict(facecolor="wheat", alpha=0.8, edgecolor="gray"))
     handles, labels = ax_zen.get_legend_handles_labels()
@@ -373,7 +372,7 @@ def _plot_two_panel(sources_data, beam_alt, beam_az, fwhm_ew, fwhm_ns,
 
     ax_alt.set_ylim(0, 95)
     ax_alt.set_xlabel(f"Time ({tz})"); ax_alt.set_ylabel("Altitude (°)")
-    ax_alt.set_title("Source altitude vs time", fontweight="bold")
+    ax_alt.set_title("Source altitude vs time", fontweight="bold", pad=22)
     ax_alt.grid(True, linestyle="--", alpha=0.3)
     ax_alt.xaxis.set_major_formatter(mdates.DateFormatter("%H:%M", tz=tz))
     ax_alt.xaxis.set_major_locator(mdates.HourLocator(interval=1))
