@@ -1,0 +1,62 @@
+# Local notes
+CLAUDE.md
+.claude/
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+# Virtual environments
+venv/
+ENV/
+env/
+.venv/
+debug.py
+# IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+debugging/
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+findings.md
+# Jupyter
+.ipynb_checkpoints/
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp
+/tmp/
+
+# HDF5 and data files (don't commit large weight files)
+*.h5
+*.hdf5
+*.npz
+*.png
+

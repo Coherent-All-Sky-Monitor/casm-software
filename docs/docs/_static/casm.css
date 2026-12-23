@@ -1,0 +1,16 @@
+.content { width: 54rem; }
+.sidebar-brand-text { font-weight: 650; }
+article h1 { font-size: 2.2rem; letter-spacing: -.02em; line-height: 1.2; }
+article h2 { font-size: 1.55rem; letter-spacing: -.01em; }
+article table { font-size: .88rem; }
+article pre { font-size: .82rem; }
+article figure { margin: 2rem 0; }
+article figcaption { text-align: left; font-size: .88rem; line-height: 1.55; margin-top: .8rem; }
+.api-entry { border-top: 1px solid var(--color-background-border); margin-top: 1.5rem; padding-top: .6rem; }
+/* Limit syntax highlighting to a few functional distinctions. */
+:root .highlight pre, :root .highlight pre [class] { color: var(--color-foreground-primary); }
+:root .highlight pre :is(.k, .kn, .kd, .kc, .ow, .nb) { color: var(--color-code-keyword); }
+:root .highlight pre :is(.s, .s1, .s2, .sd, .sa, .se, .si) { color: var(--color-code-string); }
+:root .highlight pre :is(.c, .c1, .cm, .ch) {
+  color: var(--color-code-comment);
+}

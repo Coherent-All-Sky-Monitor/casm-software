@@ -1,0 +1,152 @@
+# CASM Imaging Package .gitignore
+
+# =======================
+# Local notes
+# =======================
+.claude/
+CLAUDE.md
+AGENT_HANDOFF.md
+IMPLEMENTATION_PROGRESS.md
+PLAN.md
+PLAN_*.md
+*.md
+!CHANGELOG.md
+!README.md
+!docs/*.md
+# Session transcripts and outputs
+*.jsonl
+*.output
+
+# Skills directory
+skills/
+
+# =======================
+# Python
+# =======================
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+
+# Distribution / packaging
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# PyInstaller
+*.manifest
+*.spec
+
+# Installer logs
+pip-log.txt
+pip-delete-this-directory.txt
+
+# Virtual environments
+venv/
+ENV/
+env/
+.venv/
+
+# =======================
+# IDE / Editors
+# =======================
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.project
+.pydevproject
+.settings/
+*.sublime-workspace
+
+# =======================
+# Output Directories
+# =======================
+# Generated images and plots
+images/
+diagnostics/
+*.png
+*.jpg
+*.jpeg
+*.pdf
+
+# Data files (too large for git)
+*.npz
+*.npy
+*.dat
+*.dada
+*.fits
+
+# Keep example outputs if needed by uncommenting:
+# !images/example_*.png
+# !diagnostics/example_*.png
+
+# =======================
+# Jupyter
+# =======================
+.ipynb_checkpoints/
+*.ipynb
+!notebooks/*.ipynb
+
+# =======================
+# Environment & Secrets
+# =======================
+.env
+.env.local
+.env.*.local
+*.log
+*.secret
+credentials.json
+
+# =======================
+# OS Files
+# =======================
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+
+# =======================
+# Testing
+# =======================
+.pytest_cache/
+.coverage
+htmlcov/
+.tox/
+.nox/
+coverage.xml
+*.cover
+.hypothesis/
+
+# =======================
+# MyPy / Type Checking
+# =======================
+.mypy_cache/
+.dmypy.json
+dmypy.json
+
+# =======================
+# Temporary Files
+# =======================
+*.tmp
+*.temp
+*.bak
+*.backup

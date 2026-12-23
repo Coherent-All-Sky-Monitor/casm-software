@@ -1,0 +1,121 @@
+# Directory containing the current antenna layout symlink
+layout_dir = "/path/to/layouts"
+# Root scanned for visibilities_* directories
+data_root = "/path/to/observations"
+# Visibility files for the 128-input format
+vis_dir = "/path/to/visibilities_64ant"
+# Visibility files for the 64-input format
+legacy_vis_dir = "/path/to/visibilities"
+# T3 event folders for the optional site tests
+events_dir = "/path/to/events"
+
+# PulsarX Apptainer image
+pulsarx_sif = "/path/to/pulsarx.sif"
+# Comma-separated bind paths for filtool
+pulsarx_binds = "/path/to/input,/path/to/output"
+# First Hella executable for injection runs
+hella_v1_exe = "/path/to/hella-v1"
+# Second Hella executable for injection runs
+hella_v2_exe = "/path/to/hella-v2"
+
+# Working directory for gathered voltage dumps
+gather_dir = "/path/to/gathered"
+# Directory of original voltage dumps on each node
+voltage_dir = "/path/to/dumps"
+# Remote node for optional voltage cleanup
+voltage_host = "remote.example.invalid"
+
+# Fitted CSV in the legacy imaging format
+imaging_layout = "/path/to/array.csv"
+# Image output directory for the standalone scripts
+imaging_dir = "/path/to/images"
+# Reference input index in the imaging CSV
+imaging_ref = 0
+# Outrigger input index
+imaging_outrigger = 4
+# Ordered input indices for the comparison scripts
+imaging_inputs = "0,1,2,3,4"
+# North-south baseline targets
+imaging_ns = "1,2,3"
+# Single voltage dump for the imaging comparison
+comparison_dada = "/path/to/comparison.dada"
+# Directory containing the legacy single-file casm_io reader
+voltage_analysis_dir = "/path/to/voltage_analysis"
+
+# Visibility analysis and beamforming
+# Correlator for beam streams 0-2
+primary_host = "primary.example.org"
+# Correlator for beam streams 3-5
+secondary_host = "secondary.example.org"
+# Remote restart weights
+default_weights_dir = "/path/to/default_weights_dir"
+
+# Site tests and validation
+# Grid and transit regression weights
+reference_weights = "/path/to/reference_weights.h5"
+# Reference recipe products and validation scratch
+recipe_dir = "/path/to/recipe_dir"
+# Voltage regression input
+voltage_file = "/path/to/voltage_file.dada"
+# Standalone DADA reader
+voltage_io = "/path/to/voltage_io.py"
+# Voltage diagnostics
+voltage_output_dir = "/path/to/voltage_output_dir"
+
+# Beamforming examples
+# Earlier calibration layout
+feb_layout = "/path/to/feb_layout.csv"
+# Earlier correlator calibration
+cal_feb14 = "/path/to/cal_feb14.npz"
+# Later correlator calibration
+cal_feb19 = "/path/to/cal_feb19.npz"
+# Voltage self-calibration
+cal_voltage = "/path/to/cal_voltage.npz"
+# First beams plot
+fallback_weights = "/path/to/fallback_weights.h5"
+# Legacy inspection example
+legacy_weights = "/path/to/legacy_weights.h5"
+# Solar beam selection
+sun_weights = "/path/to/sun_weights.h5"
+# Solar transit weights
+transit_weights = "/path/to/transit_weights.h5"
+# Solar transit calibration
+transit_cal = "/path/to/transit_cal.npz"
+
+# Visibility notebooks
+# Notebook HTTP and HTTPS proxy when unset
+http_proxy = "http://proxy.example:8080"
+# Editable notebook source tree
+vis_source_dir = "/path/to/vis_source_dir"
+# Walkthrough calibration
+demo_cal = "/path/to/demo_cal.h5"
+# Walkthrough coherent weights
+demo_weights = "/path/to/demo_weights.h5"
+# Walkthrough incoherent weights
+demo_ib_weights = "/path/to/demo_ib_weights.h5"
+# Cached night visibility
+demo_static = "/path/to/demo_static.npz"
+# End-to-end validation
+validation_weights = "/path/to/validation_weights.h5"
+# Walkthrough pointings
+beam_grid = "/path/to/beam_grid.npz"
+# Full band coherent reference
+cb_reference = "/path/to/cb_reference.h5"
+# Full band incoherent reference
+ib_reference = "/path/to/ib_reference.h5"
+# Walkthrough deployment script
+deploy_script = "/path/to/deploy_script.py"
+# PRESTO container
+presto_image = "/path/to/presto_image.sif"
+# PulsarX container
+pulsarx_image = "/path/to/pulsarx_image.sif"
+# Pulsar tools container
+psrtools_image = "/path/to/psrtools_image.sif"
+# Pulsar walkthrough files
+pulsar_dir = "/path/to/pulsar_dir"
+# Beam dumps
+beam_dir = "/path/to/beam_dir"
+# Pulsar processing interpreter
+offline_python = "/path/to/offline_python"
+# Beam dump conversion script
+beam_converter = "/path/to/beam_converter.py"

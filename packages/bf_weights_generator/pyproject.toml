@@ -1,0 +1,91 @@
+[build-system]
+requires = ["setuptools>=61.0", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bf_weights_generator"
+version = "1.0.0"
+description = "Geometric beamformer weights calculator for the CASM array at OVRO"
+readme = "README.md"
+license = {text = "GPL-3.0"}
+requires-python = ">=3.11"
+authors = [
+    {name = "CASM Team"},
+]
+keywords = [
+    "radio astronomy",
+    "beamforming",
+    "CASM",
+    "OVRO",
+    "interferometry",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Science/Research",
+    "License :: OSI Approved :: GNU General Public License v3 (GPLv3)",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Topic :: Scientific/Engineering :: Astronomy",
+]
+
+dependencies = [
+    "numpy>=1.20.0",
+    "casm_io",
+    "casm_calibrator",
+    "casm_vis_analysis",
+]
+
+[project.optional-dependencies]
+full = [
+    "astropy>=5.0",
+    "h5py>=3.0",
+]
+astropy = [
+    "astropy>=5.0",
+]
+hdf5 = [
+    "h5py>=3.0",
+]
+dev = [
+    "pytest>=7.0",
+    "pytest-cov",
+    "black",
+    "isort",
+    "mypy",
+]
+
+[project.scripts]
+bf-weights = "bf_weights_generator.cli:main"
+casm-bf-weights = "bf_weights_generator.read_cli:read_main"
+casm-bf-plotter = "bf_weights_generator.plot_cli:plot_main"
+casm-bf-inspect = "bf_weights_generator.weights_inspect:main"
+casm-bf-source-transit = "bf_weights_generator.plot_transit:main"
+casm-bf-sawtooth = "bf_weights_generator.sawtooth_compare:main"
+
+[project.urls]
+Homepage = "https://github.com/Coherent-All-Sky-Monitor/casm-software"
+Documentation = "https://github.com/Coherent-All-Sky-Monitor/casm-software"
+Repository = "https://github.com/Coherent-All-Sky-Monitor/casm-software"
+
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["bf_weights_generator*"]
+
+[tool.black]
+line-length = 100
+target-version = ['py38', 'py39', 'py310', 'py311']
+
+[tool.isort]
+profile = "black"
+line_length = 100
+
+[tool.mypy]
+python_version = "3.8"
+warn_return_any = true
+warn_unused_configs = true
+ignore_missing_imports = true
+
+[tool.pytest.ini_options]
+markers = ["site: requires CASM_SITE_TESTS=1 and site data"]

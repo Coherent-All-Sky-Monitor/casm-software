@@ -1,0 +1,47 @@
+# Run `uv sync --all-packages` once before these targets.
+
+PACKAGES := $(notdir $(wildcard packages/*))
+BASE := main
+PKG :=
+VERSION :=
+TAG :=
+BRANCH := main
+RUN := uv run --no-sync
+
+.PHONY: check changelog-check release docs publish publish-tag
+
+# ruff, the tools tests, then each package's tests from its own directory.
+# python -m puts that directory on sys.path, as some tests import from tests/.
+# Exit code 5 means the package has no tests.
+check:
+	@failed=; \
+	$(RUN) ruff check . || failed=ruff; \
+	echo "== tools"; \
+	$(RUN) python -m pytest -q tools/tests || failed="$$failed tools"; \
+	for p in $(PACKAGES); do \
+		echo "== $$p"; \
+		(cd packages/$$p && $(RUN) python -m pytest -q) || [ $$? -eq 5 ] || failed="$$failed $$p"; \
+	done; \
+	if [ -n "$$failed" ]; then echo "check failed: $$failed"; exit 1; fi
+
+changelog-check:
+	$(RUN) python tools/changelog_check.py $(BASE)
+
+# make release PKG=casm_io VERSION=1.1.0
+release:
+	$(RUN) python tools/release.py $(PKG) $(VERSION)
+
+# The API pages must match the code; `python3 docs/scripts/check_api_pages.py --fix` refreshes them.
+docs:
+	python3 docs/scripts/check_api_pages.py
+	cd docs && uv run --no-project --with-requirements requirements-docs.txt \
+		python -m sphinx -W --keep-going -b html docs _build/html
+
+# Push main to github after the site checks; asks before pushing.
+# make publish BRANCH=<name> pushes a pull-request branch.
+publish:
+	python3 tools/publish.py --branch $(BRANCH)
+
+# make publish-tag TAG=casm_io/v1.1.0, once its commit is on published main
+publish-tag:
+	python3 tools/publish.py --tag $(TAG)

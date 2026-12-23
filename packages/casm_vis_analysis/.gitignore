@@ -1,0 +1,105 @@
+# === Python ===
+
+# Byte-compiled / optimized
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Distribution / packaging
+build/
+dist/
+*.egg-info/
+*.egg
+.eggs/
+sdist/
+wheels/
+MANIFEST
+.installed.cfg
+
+# Virtual environments
+.env
+.envrc
+.venv/
+venv/
+env/
+ENV/
+debug/
+# === Testing / Coverage ===
+.tox/
+.nox/
+.coverage
+.coverage.*
+htmlcov/
+coverage.xml
+*.cover
+*.py.cover
+.hypothesis/
+.pytest_cache/
+plots/
+# === Type checkers ===
+.mypy_cache/
+.dmypy.json
+dmypy.json
+.pytype/
+.pyre/
+
+# === Linting ===
+.ruff_cache/
+
+# === Jupyter ===
+.ipynb_checkpoints/
+
+# === IDE / Editor ===
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# === Local notes ===
+.claude/
+CLAUDE.md
+
+# === Project-specific ===
+
+# Output directories (generated plots / NPZ results)
+output/
+validation/
+
+# Data files (too large for git)
+*.dat
+*.npz
+*.npy
+*.h5
+*.hdf5
+*.fits
+# Allow synthetic .npz fixtures shipped with tests.
+!tests/**/*.npz
+
+# scratch artifacts (review MF-7)
+# Note: notebook outputs are intentionally NOT gitignored because the
+# canonical walkthrough notebooks ARE committed with outputs as the
+# verified tutorial reference.
+notebooks/images/
+notebooks/svd_*.png
+notebooks/*.jpg
+notebooks/pdmp.*
+notebooks/delay_diagnostics_example.py
+cyg-a_single_baseline.jpg
+
+# Logs
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# PyPI config
+.pypirc
+
+# All-sky movies rendered by the walkthrough notebook
+notebooks/*.mp4
+notebooks/*.gif

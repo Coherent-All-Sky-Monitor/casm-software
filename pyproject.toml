@@ -1,0 +1,29 @@
+# Workspace root. It is not a package: each package under packages/ keeps its
+# own pyproject.toml, version and changelog.
+
+[tool.uv.workspace]
+members = ["packages/*"]
+
+[tool.uv]
+# Lock for the Python versions we support, not for every version a package allows.
+environments = ["python_version >= '3.11'"]
+
+[tool.uv.sources]
+bf-weights-generator = { workspace = true }
+casm-calibrator = { workspace = true }
+casm-imaging = { workspace = true }
+casm-io = { workspace = true }
+casm-offline-frb-injector = { workspace = true }
+casm-vis-analysis = { workspace = true }
+# The PyPI 2.0.0 release needs Python 3.12; this commit supports 3.11.
+sigpyproc = { git = "https://github.com/FRBs/sigpyproc3", rev = "b31ef20fa13bb97e2caa244f65a4dfa377d6945a" }
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff==0.17.8"]
+
+[tool.ruff]
+target-version = "py311"
+
+[tool.ruff.lint]
+# Errors that are bugs. Widen the set as packages are cleaned up.
+select = ["E9", "F63", "F7", "F82"]

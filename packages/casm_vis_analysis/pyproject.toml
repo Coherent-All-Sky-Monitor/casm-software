@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=64", "setuptools-scm"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "casm_vis_analysis"
+version = "1.0.0"
+description = "CASM correlator visibility analysis: fringe-stopping, delay correction, and diagnostics"
+license = {text = "GPL-3.0"}
+requires-python = ">=3.11"
+dependencies = [
+    "numpy",
+    "astropy",
+    "matplotlib",
+    "casm_io",
+    "bf_weights_generator",
+]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[project.scripts]
+casm-viz-data-span = "casm_vis_analysis.cli:data_span_main"
+casm-autocorr = "casm_vis_analysis.cli:autocorr_main"
+casm-waterfall = "casm_vis_analysis.cli:waterfall_main"
+casm-fringe-stop = "casm_vis_analysis.cli:fringe_stop_main"
+casm-fit-positions = "casm_vis_analysis.cli:fit_positions_main"
+casm-validate-bf-weights = "casm_vis_analysis.cli:validate_bf_weights_main"
+casm-build-layout = "casm_vis_analysis.layout.build:main"
+casm-sync-wiring = "casm_vis_analysis.layout.sync:main"
+casm-layout = "casm_vis_analysis.layout.cli:main"
+casm-solar-waterfall = "casm_vis_analysis.solar_waterfall:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+casm_vis_analysis = ["configs/*.json"]
