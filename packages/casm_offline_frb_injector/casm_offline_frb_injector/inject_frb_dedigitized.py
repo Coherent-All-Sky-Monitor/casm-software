@@ -26,6 +26,7 @@ import numpy as np
 from scipy.stats import truncnorm
 
 from casm_io.filterbank import FilterbankFile, write_filterbank
+from casm_io.filterbank.header import read_sigproc_header
 
 # Reuse pulse generation and SNR calibration from existing injector
 from casm_offline_frb_injector.inject_frb import (
@@ -146,6 +147,7 @@ def inject_frb(
     fwhm_samples: float,
     nbits: int = 8,
     seed: int | None = None,
+    fixed_scale: float | None = None,
     verbose: bool = True,
 ) -> tuple[np.ndarray, dict]:
     """Inject a dispersed FRB into uint8 filterbank data.
@@ -161,13 +163,21 @@ def inject_frb(
     pulse : GaussianPulse
         Pre-built pulse object.
     target_snr : float
-        Target matched-filter SNR after dedispersion.
+        Target matched-filter SNR after dedispersion. With ``fixed_scale``
+        it is only a label in the metadata.
     fwhm_samples : float
         Intrinsic pulse FWHM in samples.
     nbits : int
         Output bit depth.
     seed : int or None
         Random seed.
+    fixed_scale : float or None
+        ``None`` (default): start from the scale that ``fb_std`` predicts and
+        correct it until the measured SNR is within 5% of ``target_snr``.
+        A number: inject the pulse at this scale, with no correction. Use it
+        for RFI tests: the pulse amplitude no longer follows the noise, so a
+        noisy chunk lowers the recovered SNR. ``reference_scales`` gives
+        values for a reference file.
     verbose : bool
         Print diagnostics.
 
@@ -176,24 +186,24 @@ def inject_frb(
     injected : numpy.ndarray
         uint8 data with FRB injected.
     metadata : dict
-        Injection metadata including measured SNR.
+        Injection metadata including measured SNR and the scale factor used.
     """
-    # SNR calibration: compute initial scale factor, then iterate
-    # to correct for quantization effects.
     dedispersed_signal = pulse.dedisperse()
     calibrator = SNRCalibrator(dedispersed_signal, fwhm_samples, data_uint8.shape[1])
     noise_std_float = calibrator.noise_std_for_snr(target_snr)
-    scale_factor = fb_std / noise_std_float
 
     dispersed = pulse.dispersed_data
     analog = de_digitize(data_uint8, fb_mean, fb_std, seed=seed)
 
-    # Iterative correction: adjust scale until measured SNR ≈ target
-    measured_snr = 0.0
-    for iteration in range(5):
-        signal_scaled = dispersed * scale_factor
-        injected = re_quantize(analog + signal_scaled, nbits)
+    if fixed_scale is None:
+        scale_factor = fb_std / noise_std_float
+        passes = 5
+    else:
+        scale_factor = float(fixed_scale)
+        passes = 1
 
+    for iteration in range(passes):
+        injected = re_quantize(analog + dispersed * scale_factor, nbits)
         dd = _dedisperse(
             injected.astype(np.float32),
             pulse.dm, pulse.fch1, pulse.foff, pulse.tsamp,
@@ -201,10 +211,10 @@ def inject_frb(
         measured_snr = calibrator.measure_snr(dd)
 
         if verbose:
-            print(f"  Iteration {iteration}: scale={scale_factor:.2f}, "
-                  f"measured S/N={measured_snr:.1f}")
+            print(f"  Iteration {iteration}: scale={scale_factor:.4f}, "
+                  f"measured S/N={measured_snr:.2f}")
 
-        if abs(measured_snr / target_snr - 1.0) < 0.05:
+        if fixed_scale is not None or abs(measured_snr / target_snr - 1.0) < 0.05:
             break
 
         # SNR scales linearly with signal amplitude
@@ -222,6 +232,8 @@ def inject_frb(
         "noise_std_float": float(noise_std_float),
         "fb_mean": fb_mean,
         "fb_std": fb_std,
+        "scale_factor": float(scale_factor),
+        "fixed_scale_mode": fixed_scale is not None,
     }
     return injected, metadata
 
@@ -243,6 +255,7 @@ def inject_synthetic(
     nbeams: int = 1,
     ibeam: int = 0,
     seed: int | None = None,
+    fixed_scale: float | None = None,
     verbose: bool = True,
 ) -> tuple[np.ndarray, dict, dict]:
     """Generate a synthetic filterbank with an injected FRB.
@@ -302,7 +315,7 @@ def inject_synthetic(
     fb_mean, fb_std = compute_filterbank_stats(noise_uint8)
     signal_beam, metadata = inject_frb(
         noise_uint8, fb_mean, fb_std, pulse, target_snr, fwhm_samples,
-        nbits=nbits, seed=seed, verbose=verbose,
+        nbits=nbits, seed=seed, fixed_scale=fixed_scale, verbose=verbose,
     )
 
     # Build multi-beam output
@@ -347,6 +360,7 @@ def inject_into_file(
     beam: int | None = None,
     nbits: int = CASM_NBITS,
     seed: int | None = None,
+    fixed_scale: float | None = None,
     verbose: bool = True,
 ) -> tuple[np.ndarray, dict, dict]:
     """Inject an FRB into an existing filterbank file.
@@ -389,19 +403,14 @@ def inject_into_file(
 
     injected, metadata = inject_frb(
         fb.data, fb_mean, fb_std, pulse, target_snr, fwhm_samples,
-        nbits=nbits, seed=seed, verbose=verbose,
+        nbits=nbits, seed=seed, fixed_scale=fixed_scale, verbose=verbose,
     )
 
-    # Strip internal/sigpyproc-only keys from header for standalone writer
-    skip_keys = {
-        "az_start", "za_start", "rawdatafile", "source", "telescope",
-        "backend", "filename", "basename", "data_type",
-    }
-    header = {
-        k: v for k, v in fb.header.items()
-        if not k.startswith("_") and k not in skip_keys
-    }
-    header.setdefault("data_type", 1)
+    # Use raw SIGPROC header to avoid sigpyproc-added keys (accel,
+    # bandwidth, fbottom, ftop, obs_time, etc.) that cause round-trip
+    # failures with sigpyproc's strict header parser.
+    raw_header, _ = read_sigproc_header(input_path)
+    header = {k: v for k, v in raw_header.items() if not k.startswith("_")}
     return injected, metadata, header
 
 
@@ -443,6 +452,10 @@ def main() -> None:
                         help="Beam index for FRB (synthetic mode, default: 0)")
     parser.add_argument("--seed", type=int, default=None,
                         help="Random seed")
+    parser.add_argument("--fixed_scale", type=float, default=None,
+                        help="Inject the pulse at this scale, with no SNR "
+                             "correction; --snr is then only a label. "
+                             "Use for RFI tests.")
     parser.add_argument("--quiet", "-q", action="store_true",
                         help="Suppress output")
 
@@ -454,7 +467,7 @@ def main() -> None:
         data, metadata, header = inject_into_file(
             input_path=args.input, dm=args.dm, target_snr=args.snr,
             fwhm_samples=args.fwhm, beam=args.beam, nbits=args.nbits,
-            seed=args.seed, verbose=verbose,
+            seed=args.seed, fixed_scale=args.fixed_scale, verbose=verbose,
         )
     else:
         # Synthetic mode
@@ -463,7 +476,7 @@ def main() -> None:
             fch1=args.fch1, foff=args.foff, nchans=args.nchans,
             tsamp=args.tsamp, nsamples=args.nsamples, nbits=args.nbits,
             nbeams=args.nbeams, ibeam=args.ibeam,
-            seed=args.seed, verbose=verbose,
+            seed=args.seed, fixed_scale=args.fixed_scale, verbose=verbose,
         )
 
     write_filterbank(

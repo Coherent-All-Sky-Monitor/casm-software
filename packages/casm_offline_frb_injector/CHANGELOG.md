@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `--fixed_scale` (`fixed_scale=` in `inject_frb`, `inject_synthetic` and `inject_into_file`) injects the pulse at one scale with no S/N correction, for RFI tests. The metadata records `scale_factor` and `fixed_scale_mode`.
+- `python -m casm_offline_frb_injector.reference_scales` prints the scale for each S/N and width on a reference filterbank.
+
 ### Changed
 
 - Require Python 3.11 or newer, as `casm_io` does.
@@ -17,6 +22,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- `inject_into_file` returns the input file's SIGPROC header unchanged, without the keys sigpyproc adds when it reads a file, so the written file reads back.
 - Tests follow `CandidateMatcher.effective_dm_window` and the expected boxcar index with the kernel narrowing.
 - The old-versus-new S/N comparison uses a fixed seed and passes when the de-digitized injector is at least as accurate. Both injectors draw the same noise, so they recover the same S/N (20.8, 50.4 and 99.8 for targets 20, 50 and 100), and the strict "closer to target" check failed at random.
 
