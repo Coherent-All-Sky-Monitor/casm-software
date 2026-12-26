@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-26
+
 ### Added
 
 - `casm_io.site`: `site_value()` and `site_path()` give site values (paths, hosts,
