@@ -31,6 +31,20 @@ inject-frb-dedigitized --input /path/to/observation.fil \
   --output injected.fil --dm 100 --fwhm 5 --snr 20
 ```
 
+## Inject at a fixed scale
+
+`--fixed_scale` injects the pulse at one amplitude and skips the S/N
+correction, so noisy data lowers the recovered S/N. Use it for RFI tests.
+`--snr` is then only a label in the metadata. Get the scale for each S/N and
+width from a clean reference file:
+
+```bash
+python -m casm_offline_frb_injector.reference_scales --input clean.fil \
+  --snrs 10 20 --fwhms 2 5
+inject-frb-dedigitized --input /path/to/rfi_chunk.fil \
+  --output injected.fil --dm 100 --fwhm 5 --snr 20 --fixed_scale 47.5
+```
+
 ## Generate a batch
 
 Write synthetic filterbanks and a truth manifest for recovery tests. Batch
