@@ -408,7 +408,7 @@ provides-extras = ["sigpyproc", "test"]
 
 [[package]]
 name = "casm-offline-frb-injector"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/casm_offline_frb_injector" }
 dependencies = [
     { name = "casm-io" },
