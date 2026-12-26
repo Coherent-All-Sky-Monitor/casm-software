@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "casm_imaging"
-version = "1.0.0"
+version = "1.1.0"
 description = "Alt-Az beamformer + imaging for CASM visibility data"
 readme = "README.md"
 license = {text = "GPL-3.0"}

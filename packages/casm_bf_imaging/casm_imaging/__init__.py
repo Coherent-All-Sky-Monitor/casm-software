@@ -73,7 +73,7 @@ from .sources import (
     check_source_visibility,
 )
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 __all__ = [
     # I/O
