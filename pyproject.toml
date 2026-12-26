@@ -4,10 +4,6 @@
 [tool.uv.workspace]
 members = ["packages/*"]
 
-[tool.uv]
-# Lock for the Python versions we support, not for every version a package allows.
-environments = ["python_version >= '3.11'"]
-
 [tool.uv.sources]
 bf-weights-generator = { workspace = true }
 casm-calibrator = { workspace = true }
@@ -19,7 +15,7 @@ casm-vis-analysis = { workspace = true }
 sigpyproc = { git = "https://github.com/FRBs/sigpyproc3", rev = "b31ef20fa13bb97e2caa244f65a4dfa377d6945a" }
 
 [dependency-groups]
-dev = ["pytest>=8", "ruff==0.17.8"]
+dev = ["pytest>=8", "pytest-xdist>=3.6", "pytest-timeout>=2.3", "ruff==0.17.8"]
 
 [tool.ruff]
 target-version = "py311"

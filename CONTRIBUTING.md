@@ -5,7 +5,9 @@
 - One change per branch. Keep a pull request to about 400 changed lines, not
   counting tests; split larger work into steps that each make sense alone.
 - Run `make check` before asking for review. It runs ruff and every package's
-  tests.
+  tests. `make test PKG=casm_io` runs one package's tests;
+  `PYTEST_ADDOPTS="-n 4" make test PKG=casm_io` spreads them over 4 processes,
+  as CI does.
 - Add a bullet under `## [Unreleased]` in the `CHANGELOG.md` of each package
   you touch. `make changelog-check` and CI fail without it.
 - Only the maintainer pushes, opens and merges pull requests. Hand over the
