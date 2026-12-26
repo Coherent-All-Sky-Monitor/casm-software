@@ -72,7 +72,7 @@ from typing import TypedDict
 import numpy as np
 
 
-__version__ = "1.0.0"
+__version__ = "2.0.0"
 __author__ = "CASM Team"
 
 
