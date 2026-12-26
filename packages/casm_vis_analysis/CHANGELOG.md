@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-26
+
 ### Changed
 
 - The end-to-end notebook marks a weak antenna with plain text.
