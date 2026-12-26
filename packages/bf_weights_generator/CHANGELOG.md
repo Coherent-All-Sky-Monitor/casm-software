@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [2.0.0] - 2026-12-26
+
 ### Added
 
 - Tracking weights can be placed by polarization and CB antenna with `to_cb(layout)`.

@@ -194,7 +194,7 @@ make release PKG=casm_io VERSION=1.1.0
 ```
 
 This moves the Unreleased bullets under `## [1.1.0] - <date>`, sets the version
-in `packages/casm_io/pyproject.toml`, refreshes `uv.lock`, commits, and creates
+in `packages/casm_io/pyproject.toml` and `__version__`, refreshes `uv.lock`, commits, and creates
 the annotated tag `casm_io/v1.1.0`. It pushes nothing. The maintainer pushes the
 tag, and the GitHub release text is that changelog section, unchanged.
 

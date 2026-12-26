@@ -142,7 +142,7 @@ wheels = [
 
 [[package]]
 name = "bf-weights-generator"
-version = "1.0.0"
+version = "2.0.0"
 source = { editable = "packages/bf_weights_generator" }
 dependencies = [
     { name = "casm-calibrator" },
@@ -313,7 +313,7 @@ wheels = [
 
 [[package]]
 name = "casm-calibrator"
-version = "1.0.0"
+version = "1.1.0"
 source = { editable = "packages/casm_calibrator" }
 dependencies = [
     { name = "casm-io" },
@@ -340,7 +340,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "casm-imaging"
-version = "1.0.0"
+version = "1.1.0"
 source = { editable = "packages/casm_bf_imaging" }
 dependencies = [
     { name = "astropy" },
@@ -377,7 +377,7 @@ provides-extras = ["dev"]
 
 [[package]]
 name = "casm-io"
-version = "1.0.0"
+version = "1.1.0"
 source = { editable = "packages/casm_io" }
 dependencies = [
     { name = "astropy" },
@@ -408,7 +408,7 @@ provides-extras = ["sigpyproc", "test"]
 
 [[package]]
 name = "casm-offline-frb-injector"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "packages/casm_offline_frb_injector" }
 dependencies = [
     { name = "casm-io" },
@@ -434,7 +434,7 @@ provides-extras = ["hella"]
 
 [[package]]
 name = "casm-vis-analysis"
-version = "1.0.0"
+version = "1.1.0"
 source = { editable = "packages/casm_vis_analysis" }
 dependencies = [
     { name = "astropy" },

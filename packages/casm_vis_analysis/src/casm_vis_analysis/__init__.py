@@ -1,6 +1,6 @@
 """CASM correlator visibility analysis."""
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 # Compose-friendly notebook API (primary).
 from casm_vis_analysis.fringe_stop import (

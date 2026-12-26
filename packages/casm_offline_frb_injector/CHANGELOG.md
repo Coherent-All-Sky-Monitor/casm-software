@@ -6,6 +6,8 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-26
+
 ### Added
 
 - `--fixed_scale` (`fixed_scale=` in `inject_frb`, `inject_synthetic` and `inject_into_file`) injects the pulse at one scale with no S/N correction, for RFI tests. The metadata records `scale_factor` and `fixed_scale_mode`.
