@@ -51,7 +51,7 @@ weights product was live at a given UTC, and the alt/az of each beam under it);
 
 The converter streams at constant RAM, reads the dump header itself, and
 writes one `.fil` per beam present in the file at `nbits=32`. It is a console
-script in `casm_offline_env`:
+script of `casm_io`:
 
 ```
 casm-beamdump-to-fil '<glob>' --out-dir DIR [--prefix P] [--name BEAM=NAME]

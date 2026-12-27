@@ -6,6 +6,10 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+
+- The hella mask guide names `deploy/hella_features.cfg` as the file that holds the recording keys.
+
 ## [1.1.0] - 2026-12-26
 
 ### Added

@@ -149,12 +149,10 @@ writers and conversion CLIs; those are outside this read-only walkthrough.
 
 ## Hella RFI flags and T3 event folders
 
-Status: not deployed; the deploy needs operator approval. The running pipeline still writes schema-1 event folders
-and its hella build writes no flag records, so on the running system `load_event`
-reads schema-1 folders only and `hella_mask` has no records to read. Both modules
+Events since 2026-10-14 01:13 UTC have schema-2 folders and hella flag records. `load_event` reads
+older schema-1 folders too. Both modules
 are documented by hand here and are not in the generated [API reference](io-api.md).
-Byte-level specs: casm_io `docs/hella_masks.md` and `docs/t3_events.md` on that
-branch. The pipeline side is in [T2, T3 and saved events](t2-t3.md#hella-rfi-flags-and-the-schema-2-event-folder).
+Byte-level specs: casm_io `docs/hella_masks.md` and `docs/t3_events.md`. The pipeline side is in [T2, T3 and saved events](t2-t3.md#hella-rfi-flags-and-the-schema-2-event-folder).
 
 ### `casm_io.candidates.hella_mask`
 
@@ -224,9 +222,8 @@ gulp), `coverage`, `searched`, and a JSON `meta` string with the shape, `sample0
 ### `casm_io.candidates.load_event`
 
 Every candidate T3 dumps gets a folder `<events_root>/<candname>/`. `load_event`
-reads schema 1 (one monolithic card JSON, the layout the running system writes) and
-schema 2 (summary JSON, CSV tables, `mask.npz` and a manifest, the layout the branch
-writes) into one `T3Event`.
+reads schema 1 (one monolithic card JSON, the layout before 2026-10-14) and
+schema 2 (summary JSON, CSV tables, `mask.npz` and a manifest, the layout written since then) into one `T3Event`.
 
 ```python
 from casm_io.site import site_path
