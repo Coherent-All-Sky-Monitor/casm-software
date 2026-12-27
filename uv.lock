@@ -148,6 +148,7 @@ dependencies = [
     { name = "casm-calibrator" },
     { name = "casm-io" },
     { name = "casm-vis-analysis" },
+    { name = "h5py" },
     { name = "numpy", version = "2.4.6", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version < '3.12'" },
     { name = "numpy", version = "2.5.5", source = { registry = "https://pypi.org/simple" }, marker = "python_full_version >= '3.12'" },
 ]
@@ -179,6 +180,7 @@ requires-dist = [
     { name = "casm-calibrator", editable = "packages/casm_calibrator" },
     { name = "casm-io", editable = "packages/casm_io" },
     { name = "casm-vis-analysis", editable = "packages/casm_vis_analysis" },
+    { name = "h5py", specifier = ">=3.0" },
     { name = "h5py", marker = "extra == 'full'", specifier = ">=3.0" },
     { name = "h5py", marker = "extra == 'hdf5'", specifier = ">=3.0" },
     { name = "isort", marker = "extra == 'dev'" },

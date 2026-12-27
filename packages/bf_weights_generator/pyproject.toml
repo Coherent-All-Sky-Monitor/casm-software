@@ -32,6 +32,7 @@ classifiers = [
 
 dependencies = [
     "numpy>=1.20.0",
+    "h5py>=3.0",
     "casm_io",
     "casm_calibrator",
     "casm_vis_analysis",

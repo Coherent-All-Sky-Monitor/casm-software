@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `h5py` is a dependency. Before, `uv sync --package bf_weights_generator` installed a package
+  that could not be imported.
+
 ## [2.0.0] - 2026-12-26
 
 ### Added
