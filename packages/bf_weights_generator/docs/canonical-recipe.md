@@ -89,7 +89,7 @@ Grid: `n_beams` (512 in every build so far, but a knob), `grid_mode` (`bounds`
 or `track`), `alt_min_deg`/`alt_max_deg`/`az_min_deg`/`az_max_deg`,
 `mult_min`/`mult_max`/`mult_n`, `mult_break_below_target`, `trim`
 (`lowest`/`highest`), `track_sources`/`track_date`/`track_min_alt_deg`/
-`track_pad_deg`.
+`track_pad_deg`, `fixed_cells` (see below).
 
 Verification: `verify_pointing`, `verify_beams`, `min_subband_good_frac`,
 `nearest_targets`, `nearest_sources`/`nearest_date`.
@@ -187,6 +187,37 @@ TODO: placing beams ALONG a track rather than on its bounding box. No helper
 in `bf_weights_generator` does that today, and this driver adds no new
 geometry, so it is not implemented. Use `bounds`/`track` and check the
 nearest-beam table.
+
+### Fixed cells
+
+`fixed_cells` overwrites chosen beams after the grid build. Each cell is one
+pointing built from its own cal and antenna list; the CB slots of every other
+antenna are exactly 0 in that beam, and the other beams are untouched. Keys:
+`beam`, `alt_deg`, `az_deg`, `cal_path` (a `{pol}` template on a dual-pol
+layout), `antennas`, `label`, and the optional `pols`.
+
+`pols` sets the pols a beam uses: `[0]`, `[1]` or `[0, 1]` (default). A
+one-pol cell keeps the int8 weights that pol has in a both-pol cell at the
+same pointing and sets every weight of the other pol to 0. Three cells at one
+position therefore give the pol 0 / pol 1 sensitivity ratio in one transit:
+
+```json
+"fixed_cells": [
+  {"beam": 509, "label": "b0329_both", "alt_deg": 72.65, "az_deg": 0.0,
+   "cal_path": "/out/cal_<tag>_pol{pol}.h5", "antennas": [1, 2, 3, 4]},
+  {"beam": 510, "label": "b0329_pol0", "alt_deg": 72.65, "az_deg": 0.0,
+   "cal_path": "/out/cal_<tag>_pol{pol}.h5", "antennas": [1, 2, 3, 4],
+   "pols": [0]},
+  {"beam": 511, "label": "b0329_pol1", "alt_deg": 72.65, "az_deg": 0.0,
+   "cal_path": "/out/cal_<tag>_pol{pol}.h5", "antennas": [1, 2, 3, 4],
+   "pols": [1]}
+]
+```
+
+A one-pol cell needs a layout with a pol column. An empty list, a value other
+than 0 or 1, or a repeated value raises. The pointing fit skips the zeroed
+pol of a one-pol cell, and the printed summary, `BEAM_MANIFEST_<tag>.csv`, the
+report and the notebook list the pols of each cell.
 
 ## What a run produces in `out_dir`
 
@@ -410,5 +441,5 @@ tie-breaking it pins was already what the reference builds got.
 
 * `docs/recipes.md`: code-level API recipes for the individual steps.
 * `docs/int8_weights.md`, `docs/ib_weights.md`, `docs/beam_grid.md`.
-* IB weights are still a separate companion product
-  (`gen_ib_from_cb.py`); this driver builds the CB file only.
+* This driver builds the CB file only. Make the IB mask from it with
+  `python -m bf_weights_generator.ib_from_cb` (`docs/ib_weights.md`).

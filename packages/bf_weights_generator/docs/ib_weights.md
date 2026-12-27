@@ -11,6 +11,18 @@ The root `format_type` attribute is `int8_incoh_bf_weights` for IB and
 `int8_snap_weights` for CB. The DADA format check rejects a mismatched tag.
 If a legacy file omits the tag, it warns and continues with the payload checks.
 
+## Make the mask from a CB file
+
+```bash
+python -m bf_weights_generator.ib_from_cb /path/to/weights_cb.h5 /path/to/weights_ib.h5
+```
+
+The mask is 1 on every input that the CB file marks active. The input numbers
+are `12 * snap + adc`, read from `array_config/packet_idx` in the CB file, so
+both files always use the same antennas. They are not CB slots: on a dual-pol
+layout two inputs share one slot, and boards above input 63 are included. Make
+a new mask for each new CB file.
+
 ## DADA file format
 
 A DADA file holds a 4096-byte ASCII header padded with NUL bytes, followed by

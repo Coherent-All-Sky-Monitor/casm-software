@@ -6,8 +6,21 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- Fixed cells take `pols` (`[0]`, `[1]` or `[0, 1]`, default both pols). A one-pol cell keeps that
+  pol's weights and sets the other pol to 0, so one weights file can carry one-pol and both-pol beams
+  at the same position. The beam manifest, report and notebook list the pols of each cell. Cells
+  without the key give byte-identical weights.
+- `ib_from_cb` builds the incoherent-beam mask from the inputs that the coherent-beam file marks
+  active, including inputs above 63.
+
 ### Fixed
 
+- Fixed cells work on dual-pol layouts. Before, they raised in `AntennaMapping.active_antennas()`.
+- Fixed cells refuse unknown keys, so a misspelt `pols` can no longer build a both-pol beam.
+- The pointing check works on a fixed cell that leaves out antennas. Before, it reported NaN.
+- Titles and footers of the transit plots no longer cover other labels.
 - `h5py` is a dependency. Before, `uv sync --package bf_weights_generator` installed a package
   that could not be imported.
 

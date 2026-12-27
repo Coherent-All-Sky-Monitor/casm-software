@@ -174,6 +174,7 @@ print(weights.array_config.n_active)
 
 Use `casm-deploy-weights` in casm-services (`packages/casm_t2/docs/deploy-weights.md`) to preview uploading a matched CB and IB HDF5 pair.
 Set `primary_host` and `secondary_host` in `site.toml` for the intended deployment.
+Make the IB file from the CB file with [`ib_from_cb`](ib_weights.md#make-the-mask-from-a-cb-file).
 
 ```bash
 casm-deploy-weights /path/to/weights_cb.h5 \

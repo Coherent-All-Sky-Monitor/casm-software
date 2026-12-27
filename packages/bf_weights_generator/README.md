@@ -59,6 +59,14 @@ casm-bf-inspect /path/to/int8_weights.h5 --layout /path/to/layout.csv
 casm-bf-source-transit /path/to/int8_weights.h5 --sources sun --date 2026-06-28 -o transit.png
 ```
 
+## Make the incoherent-beam mask
+
+Build the mask that goes with a coherent-beam weights file.
+
+```bash
+python -m bf_weights_generator.ib_from_cb /path/to/weights_cb.h5 /path/to/weights_ib.h5
+```
+
 ## Compare calibrations
 
 Plot the phase after applying a calibration to a day's solar visibilities.
