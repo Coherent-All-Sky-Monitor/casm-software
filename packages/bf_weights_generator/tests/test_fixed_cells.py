@@ -34,6 +34,7 @@ from bf_weights_generator.weights import StationaryPointing
 from bf_weights_generator.io import save_int8_weights_hdf5
 from bf_weights_generator.config import FrequencyConfig
 from bf_weights_generator.make_cal_and_weights import (
+    FIXED_CELL_PHASE_TOL_DEG,
     N_CB_SLOTS,
     RecipeParams,
     apply_fixed_cells,
@@ -323,6 +324,26 @@ def test_cells_without_pols_match_the_product_before_pols(tmp_path, kind,
 
 
 @needs_dualpol
+def test_recipe_gives_each_pol_its_own_cal(tmp_path):
+    out = _run(tmp_path, "dual", cells=False)
+    cals = [load_calibration_weights(str(tmp_path / f"cal_pol{p}.h5"))
+            for p in (0, 1)]
+    with h5py.File(out["weights_file"], "r") as f:
+        w8 = f["weights_int8"][...].astype(float)
+        order = np.argsort(f["frequencies_hz"][...])
+    w = w8[0] + 1j * w8[1]                  # (chan, pol, beam, slot)
+    # Both pols of an antenna share one position, so the steering phase cancels
+    # in this product and only the difference of the two cals is left.
+    diff = (w[:, 0] * w[:, 1].conj())[order]
+    want = cals[0].weights * np.conj(cals[1].weights)   # (ant, ascending chan)
+    for k in range(len(ANTS)):
+        for beam in range(w.shape[2]):
+            err = np.angle(diff[:, beam, k] * np.conj(want[k]), deg=True)
+            assert np.all(np.abs(diff[:, beam, k]) > 0)
+            assert np.max(np.abs(err)) < 2 * FIXED_CELL_PHASE_TOL_DEG
+
+
+@needs_dualpol
 def test_one_pol_cells_zero_the_other_pol(tmp_path):
     base = _run(tmp_path, "dual", tag="base")
     out = _run(tmp_path, "dual", pols={3: [0], 4: [1]}, tag="pols",
@@ -356,6 +377,10 @@ def test_one_pol_cells_zero_the_other_pol(tmp_path):
                                            dict(pol=1, beam=3)]
     assert sorted((r["pol"], r["beam"]) for r in rep["pointing_fit"]) == [
         (0, 0), (0, 3), (1, 0), (1, 4)]
+    # cells 3 and 4 leave out two of the five antennas: the fit uses the other three
+    for r in rep["pointing_fit"]:
+        assert r["coh_stated"] > 0.99 and r["coh_fit"] > 0.99
+        assert r["nant"] == (5 if r["beam"] == 0 else 3)
 
     # same-cal pairs compare on the pol they share; 3 and 4 share none
     pairs = {(r["beam_a"], r["beam_b"]): r
@@ -389,12 +414,12 @@ def test_normalise_fixed_cells_pols():
             normalise_fixed_cells([dict(cell, pols=bad)])
 
 
-
 def test_normalise_fixed_cells_rejects_unknown_keys():
     cell = dict(beam=7, alt_deg=1.0, az_deg=2.0, cal_path="a", antennas=[1],
                 label="x")
     with pytest.raises(ValueError, match=r"unknown keys \['pol'\]"):
         normalise_fixed_cells([dict(cell, pol=[0])])
+
 
 def test_one_pol_cell_needs_a_pol_column(tiny):
     cells = normalise_fixed_cells([

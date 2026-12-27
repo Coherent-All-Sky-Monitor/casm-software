@@ -441,5 +441,5 @@ tie-breaking it pins was already what the reference builds got.
 
 * `docs/recipes.md`: code-level API recipes for the individual steps.
 * `docs/int8_weights.md`, `docs/ib_weights.md`, `docs/beam_grid.md`.
-* IB weights are still a separate companion product
-  (`gen_ib_from_cb.py`); this driver builds the CB file only.
+* This driver builds the CB file only. Make the IB mask from it with
+  `python -m bf_weights_generator.ib_from_cb` (`docs/ib_weights.md`).

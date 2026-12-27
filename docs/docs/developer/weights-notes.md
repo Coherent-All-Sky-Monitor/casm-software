@@ -136,7 +136,7 @@ transit or certification of whole-sky performance. [Provenance](calibration-figu
 ```
 
 The canonical driver builds the CB file. Build the matched IB companion with
-`gen_ib_from_cb.py` as shown in the
+`python -m bf_weights_generator.ib_from_cb` as shown in the
 [weights tutorial](../guides/generate-weights.md); it derives its antenna set
 and frequency grid from the CB file. Do not reuse an arbitrary old IB product
 because its filename looks familiar.

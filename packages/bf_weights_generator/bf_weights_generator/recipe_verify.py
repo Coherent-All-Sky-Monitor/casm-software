@@ -122,9 +122,12 @@ def fit_beam(path, beam, meta, calw, chan_step=8, pol=0):
         raise RuntimeError(
             f"beam {beam}: no channel has both a non-zero int8 payload and a "
             f"solved cal gain; the weights file cannot be pointing-verified")
-    resid = w * np.conj(ca)
-    resid /= np.abs(resid)
-    pos_act = meta['pos'][slots]
+    # A fixed cell can leave out antennas: their weights are 0 and hold no phase.
+    used = np.abs(w).max(axis=0) > 0
+    resid = w[:, used] * np.conj(ca[:, used])
+    norm = np.abs(resid)
+    resid = np.divide(resid, norm, out=np.zeros_like(resid), where=norm > 0)
+    pos_act = meta['pos'][slots[used]]
 
     # coarse full-sky grid in l,m, then two refinement passes
     best = None
@@ -152,7 +155,7 @@ def fit_beam(path, beam, meta, calw, chan_step=8, pol=0):
     return dict(beam=beam, pol=pol, stated_alt=meta['alt'][beam],
                 stated_az=meta['az'][beam], fit_alt=best[0], fit_az=best[1],
                 coh_fit=best[2], coh_stated=c_stated, nchan=len(freqs),
-                nant=len(slots))
+                nant=int(used.sum()))
 
 
 # ---------------------------------------------------------------------------

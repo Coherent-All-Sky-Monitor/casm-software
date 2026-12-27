@@ -19,6 +19,7 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 - Fixed cells work on dual-pol layouts. Before, they raised in `AntennaMapping.active_antennas()`.
 - Fixed cells refuse unknown keys, so a misspelt `pols` can no longer build a both-pol beam.
+- The pointing check works on a fixed cell that leaves out antennas. Before, it reported NaN.
 - Titles and footers of the transit plots no longer cover other labels.
 - `h5py` is a dependency. Before, `uv sync --package bf_weights_generator` installed a package
   that could not be imported.
