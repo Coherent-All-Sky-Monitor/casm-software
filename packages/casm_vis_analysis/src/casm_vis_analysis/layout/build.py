@@ -234,6 +234,26 @@ def build_layout_dataframe(wiring_df: pd.DataFrame,
     return out
 
 
+def replacement_losses(current: pd.DataFrame | None, layout: pd.DataFrame,
+                       wiring: pd.DataFrame) -> list[str]:
+    """What readers would lose if `layout`, built from `wiring`, replaced `current`.
+
+    One line each for wired inputs with no surveyed position and for columns of
+    the current layout that `layout` lacks. Empty when nothing is lost.
+    """
+    losses = []
+    placed = layout.loc[layout["functional"] == 1, "packet_idx"]
+    packet_idx = wiring["feng_id"].astype(int) * 12 + wiring["adc"].astype(int)
+    unplaced = wiring[(wiring["functional"] == 1) & ~packet_idx.isin(placed)]
+    if len(unplaced):
+        planks = ", ".join(sorted(set(unplaced["plank"])))
+        losses.append(f"{len(unplaced)} wired inputs have no surveyed position (planks {planks})")
+    columns = [] if current is None else [c for c in current.columns if c not in layout.columns]
+    if columns:
+        losses.append(f"the new layout has no column {', '.join(columns)}")
+    return losses
+
+
 def run_build_layout(*, positions_csv: Path | str | None = None,
                      wiring_csv: Path | str | None = None,
                      output_csv: Path | str | None = None,

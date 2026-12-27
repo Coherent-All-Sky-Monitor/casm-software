@@ -6,6 +6,19 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+
+- `casm-layout` and `casm-sync-wiring` take the grid cell of an input from
+  `casm_measured_cells.csv` when the sky shows it at another cell than CAsMan
+  gives. An input that CAsMan has corrected is not moved again, and one that was
+  rewired after the measurement stops the command.
+
+### Fixed
+
+- `casm-layout apply` no longer replaces the current layout with one that leaves
+  out wired inputs without a surveyed position or lacks columns of the current
+  layout.
+
 ## [1.1.0] - 2026-12-26
 
 ### Changed

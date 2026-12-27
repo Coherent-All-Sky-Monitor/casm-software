@@ -35,6 +35,9 @@ source .venv/bin/activate
 
 Layout synchronization uses CAsMan. Use `casm-layout status --offline`
 with an existing local CAsMan snapshot.
+Inputs that the sky shows at another grid cell than CAsMan gives go in
+`casm_measured_cells.csv` beside the layouts. The package's `docs/cli_reference.md`
+describes the file.
 
 ## Read a bounded observation window
 

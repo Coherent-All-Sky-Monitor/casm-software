@@ -216,7 +216,8 @@ The primary interface to the antenna-layout pipeline. It provides `status`, `dif
 CAsMan database snapshot from GitHub releases first (checksum-skip if
 already current; falls back to the local copy with a loud warning if
 offline). Geographic coordinates come from the surveyed positions CSV;
-CAsMan decides which antenna occupies which grid cell and how it is wired.
+CAsMan decides which antenna occupies which grid cell and how it is wired,
+except for inputs listed in `casm_measured_cells.csv` (see below).
 The diff is reported per `(snap, adc)`.
 
 ```bash
@@ -252,7 +253,10 @@ the path given.
 `-y`/`--yes`), rewrites `casm_wiring.csv` (`.bak` backup; aborts if CAsMan
 returns fewer than 5 chassis-1 P1 antennas unless `--force` is passed),
 rebuilds the dated `casm_antenna_layout_YYYY-MM-DD.csv`, and atomically
-repoints the `current` symlink at it.
+repoints the `current` symlink at it. It writes nothing when a wired input has
+no surveyed position, or when the current layout has a column that the new one
+lacks (`pol` or `vis_index` of a two-polarization layout). `--force` writes
+anyway.
 
 | Flag | Description |
 |---|---|
@@ -260,11 +264,12 @@ repoints the `current` symlink at it.
 | `--positions` | Positions CSV (default: `antenna_layout_april_ovro.csv`) |
 | `--overrides` | Wiring overrides CSV (default: `casm_wiring_overrides.csv`) |
 | `--snap-map` | Trusted `(chassis, slot) -> (feng_id, snap_ip)` map (default: `casm_snap_map.csv`) |
+| `--measured-cells` | Grid cells measured on the sky (default: `casm_measured_cells.csv`) |
 | `--wiring` | Wiring CSV (default: `casm_wiring.csv`) |
 | `--layout-dir` | Directory holding the layout CSVs + `current` symlink (default: `CASM_LAYOUT_DIR` or `layout_dir` in site.toml) |
 | `-o`, `--output` | (`preview` only) Write the full candidate layout CSV to this file instead of printing the table. |
 | `-y`, `--yes` | (`apply` only) Skip the interactive confirmation prompt. |
-| `--force` | (`apply` only) Bypass the <5-antenna sanity guard. |
+| `--force` | (`apply` only) Bypass the <5-antenna sanity guard and the check for lost inputs and columns. |
 
 Conflict policy: **CAsMan wins**. Hand-edits to `casm_wiring.csv` do not
 survive `apply`. Encode them as override rows in
@@ -272,8 +277,26 @@ survive `apply`. Encode them as override rows in
 `(chassis, slot, adc)`). Default overrides path:
 `<layout_dir>/casm_wiring_overrides.csv`.
 
+### Measured cells
+
+When the sky shows an input at another grid cell than CAsMan gives, list it in
+`<layout_dir>/casm_measured_cells.csv`. The commands only read CAsMan; this file
+corrects what they derive from it.
+
+| Column | Meaning |
+|---|---|
+| `chassis`, `slot`, `adc` | The SNAP input |
+| `plank`, `element` | Grid cell measured on the sky |
+| `casman_plank`, `casman_element` | Grid cell CAsMan gave when it was measured |
+
+An input that CAsMan still gives at the old cell moves to the measured one. An
+input that CAsMan now gives at the measured cell stays there. If CAsMan gives
+any other cell, the input was rewired after the measurement: the command stops
+and names it. Measure again after cabling work, because a changed cable does not
+show in CAsMan until someone records it. Overrides apply after this file.
+
 Python API: `layout.casman_pull.pull_casman`,
-`layout.sync.build_wiring_candidate`, `layout.build.build_layout_dataframe`,
+`layout.sync.build_wiring_candidate`, `layout.sync.apply_measured_cells`, `layout.build.build_layout_dataframe`,
 `layout.diff.{resolve_current_layout, diff_layouts, summarize_diff}`. Also
 runnable via the in-process dispatcher: `run("casm-layout diff")`.
 
@@ -291,6 +314,8 @@ casm-sync-wiring --force   # bypass the minimum-antenna sanity check
 ```
 
 Abort condition: CAsMan returns fewer than 5 chassis-1 P1 antennas. Pass `--force` to proceed anyway.
+
+Grid cells come from `casm_measured_cells.csv` beside the target where it lists the input, as in `casm-layout`.
 
 Conflict policy: **CAsMan wins**. Hand-edits to `casm_wiring.csv` do not survive `--apply`. Encode them as override rows in `casm_wiring_overrides.csv` (`add`, `disable`, or `replace`, keyed by `(chassis, slot, adc)`). Default overrides path: `<layout_dir>/casm_wiring_overrides.csv`.
 
