@@ -48,7 +48,8 @@ Set `data_root = "/path/to/observations"`,
 `imaging_layout = "/path/to/array.csv"` and `imaging_ref = 0` in `site.toml`. See
 [site.example.toml](../../site.example.toml). The CLI uses the fitted imaging CSV and
 its reference input index. The calibrated Python path uses the standard
-antenna layout from `layout_dir` unless you pass an explicit layout.
+antenna layout from `layout_dir` unless you pass an explicit layout. It reads the
+visibility inputs named by the layout's `vis_index` column.
 
 ## Documentation
 

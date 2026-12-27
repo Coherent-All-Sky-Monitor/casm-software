@@ -115,7 +115,7 @@ print("metadata:", data.metadata)
 This particular consumer requires the full original correlator upper triangle,
 `(T, F, N*(N+1)//2)`, including autos. Do not pass a reference-baseline read or
 an `inputs=[...]` subset: `beam_power_vs_time` infers `N` from the last axis and
-uses original packet indices, without a subset remapping. Restricting the
+uses the original visibility inputs (`vis_index`), without a subset remapping. Restricting the
 evaluation antenna list does not reduce the reader's full-triangle allocation.
 
 `active_antennas()` follows the layout's `functional` column. It does not apply

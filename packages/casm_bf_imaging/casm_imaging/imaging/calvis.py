@@ -90,7 +90,7 @@ class BaselineSet:
         df = ant.dataframe
         pos = np.array([df.loc[df["antenna_id"] == a, ["x_m", "y_m", "z_m"]]
                         .values[0] for a in active], float)
-        pkt = np.array([int(ant.packet_index(a)) for a in active])
+        inp = np.array([int(ant.vis_index(a)) for a in active])
 
         pairs = [(i, j) for i in range(len(active))
                  for j in range(i + 1, len(active))
@@ -103,7 +103,7 @@ class BaselineSet:
         flat_index = np.empty(len(pairs), dtype=np.int64)
         conjugate = np.zeros(len(pairs), dtype=bool)
         for k, (i, j) in enumerate(pairs):
-            p_i, p_j = int(pkt[i]), int(pkt[j])
+            p_i, p_j = int(inp[i]), int(inp[j])
             lo, hi = (p_i, p_j) if p_i <= p_j else (p_j, p_i)
             flat_index[k] = triu_flat_index(n_inputs, lo, hi)
             conjugate[k] = p_i > p_j
