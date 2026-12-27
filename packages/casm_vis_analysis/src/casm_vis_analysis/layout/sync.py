@@ -6,6 +6,10 @@ small overrides file for cases CAsMan doesn't track (e.g. OUTRIGGER), and
 writes the result to `casm_wiring.csv`. Diffs the candidate against the
 current file before writing.
 
+Where the sky shows an input at another grid cell than CAsMan gives, the
+measured-cells file corrects the candidate (`apply_measured_cells`). CAsMan
+itself is only read.
+
 Apply policy: CAsMan wins. Hand-edits to `casm_wiring.csv` do not
 survive `--apply`. Encode them as override rows instead.
 """
@@ -27,10 +31,12 @@ from casm_vis_analysis.layout.casman_pull import pull_casman
 WIRING_CSV = "casm_wiring.csv"
 OVERRIDES_CSV = "casm_wiring_overrides.csv"
 SNAP_MAP_CSV = "casm_snap_map.csv"
+MEASURED_CSV = "casm_measured_cells.csv"
 
 WIRING_COLS = ["snap_ip", "chassis", "slot", "feng_id", "adc",
                "plank", "element", "functional", "comments"]
 OVERRIDE_COLS = WIRING_COLS + ["action"]
+MEASURED_COLS = ["chassis", "slot", "adc", "plank", "element", "casman_plank", "casman_element"]
 KEY = ("chassis", "slot", "adc")
 MIN_REASONABLE_ANTENNAS = 5
 
@@ -39,11 +45,68 @@ def _row_key(r):
     return (int(r["chassis"]), str(r["slot"]), int(r["adc"]))
 
 
+def read_measured_cells(path: Path) -> pd.DataFrame | None:
+    """The measured-cells file, or None when there is none."""
+    if not path.exists():
+        print(f"measured cells: none ({path} not found; grid cells as CAsMan gives them)")
+        return None
+    measured = pd.read_csv(path)
+    print(f"measured cells: {len(measured)} rows ({path.name})")
+    return measured
+
+
+def apply_measured_cells(candidate: pd.DataFrame, measured: pd.DataFrame) -> pd.DataFrame:
+    """Put each input of the candidate on the grid cell measured on the sky.
+
+    ``measured`` has one row per (chassis, slot, adc) with the measured cell
+    (``plank``, ``element``) and the cell CAsMan gave at the time
+    (``casman_plank``, ``casman_element``). The measured cell is absolute: an
+    input that CAsMan has corrected since then already sits on it and stays
+    there. An input that CAsMan now puts on a third cell was rewired after the
+    measurement, so ValueError asks for a new one.
+    """
+    missing = [c for c in MEASURED_COLS if c not in measured.columns]
+    if missing:
+        raise ValueError(f"{MEASURED_CSV} has no column {', '.join(missing)}")
+    cells = {_row_key(r): r for _, r in measured.iterrows()}
+    if len(cells) != len(measured):
+        raise ValueError(f"{MEASURED_CSV} lists an input twice")
+    out = candidate.copy()
+    corrected, rewired = 0, []
+    for i, row in candidate.iterrows():
+        found = cells.get(_row_key(row))
+        if found is None:
+            continue
+        now = (row["plank"], row["element"])
+        cell = (found["plank"], found["element"])
+        before = (found["casman_plank"], found["casman_element"])
+        if now == cell:
+            continue
+        if now != before:
+            rewired.append(f"{row['slot']}/A{int(row['adc']):02d}: CAsMan now {' '.join(now)}, "
+                           f"was {' '.join(before)}, measured {' '.join(cell)}")
+            continue
+        out.loc[i, ["plank", "element"]] = cell
+        out.loc[i, "comments"] = f"{row['comments']}; measured at {' '.join(cell)}, CAsMan says {' '.join(now)}"
+        corrected += 1
+    if rewired:
+        raise ValueError("CAsMan changed these inputs after their cells were measured; measure them again "
+                         f"and update {MEASURED_CSV}:\n  " + "\n  ".join(rewired))
+    shared = out[out.duplicated(["plank", "element"], keep=False)]
+    if corrected and len(shared):
+        raise ValueError(f"two inputs on one grid cell after applying {MEASURED_CSV}:\n"
+                         + shared[["slot", "adc", "plank", "element"]].to_string(index=False))
+    print(f"measured cells: {corrected} inputs moved from the CAsMan cell to the measured one")
+    return out
+
+
 def build_wiring_candidate(*, snap_map: pd.DataFrame,
-                           overrides: pd.DataFrame | None = None) -> pd.DataFrame:
+                           overrides: pd.DataFrame | None = None,
+                           measured: pd.DataFrame | None = None) -> pd.DataFrame:
     """Build a wiring candidate by taking antenna<->ADC chains from CAsMan,
-    filling (snap_ip, feng_id) from the locally trusted SNAP map, then
-    applying `overrides` (if given) for cases CAsMan doesn't track.
+    filling (snap_ip, feng_id) from the locally trusted SNAP map, moving
+    inputs to their `measured` cells (if given), then applying `overrides`
+    (if given) for cases CAsMan doesn't track.
 
     Reason: CAsMan's `snap_boards` table holds the *design-time* IP/feng_id
     mapping per slot, which has historically diverged from the on-floor
@@ -97,6 +160,8 @@ def build_wiring_candidate(*, snap_map: pd.DataFrame,
     cand = pd.DataFrame(rows, columns=WIRING_COLS)
     print(f"CAsMan candidate: {len(cand)} P1 rows in mapped slots")
 
+    if measured is not None:
+        cand = apply_measured_cells(cand, measured)
     if overrides is not None:
         cand = _apply_overrides(cand, overrides)
 
@@ -182,6 +247,7 @@ def _print_diff(added, removed, changed):
 def run_sync_wiring(*, target_csv: Path | str | None = None,
                     overrides_csv: Path | str | None = None,
                     snap_map_csv: Path | str | None = None,
+                    measured_csv: Path | str | None = None,
                     dry_run: bool = True,
                     force_pull: bool = False,
                     force: bool = False) -> dict:
@@ -196,6 +262,8 @@ def run_sync_wiring(*, target_csv: Path | str | None = None,
     target_csv    = Path(target_csv)    if target_csv    else site_path("layout_dir") / WIRING_CSV
     overrides_csv = Path(overrides_csv) if overrides_csv else site_path("layout_dir") / OVERRIDES_CSV
     snap_map_csv  = Path(snap_map_csv)  if snap_map_csv  else site_path("layout_dir") / SNAP_MAP_CSV
+
+    measured_csv  = Path(measured_csv)  if measured_csv  else target_csv.parent / MEASURED_CSV
 
     if not snap_map_csv.exists():
         raise FileNotFoundError(
@@ -218,7 +286,8 @@ def run_sync_wiring(*, target_csv: Path | str | None = None,
         overrides = None
         print(f"overrides: none ({overrides_csv} not found; pure CAsMan output)")
 
-    cand = build_wiring_candidate(snap_map=snap_map, overrides=overrides)
+    cand = build_wiring_candidate(snap_map=snap_map, overrides=overrides,
+                                  measured=read_measured_cells(measured_csv))
 
     current = (pd.read_csv(target_csv) if target_csv.exists()
                else pd.DataFrame(columns=WIRING_COLS))
@@ -265,6 +334,9 @@ def main(argv=None):
     parser.add_argument("--snap-map", default=None,
                         help=f"Trusted (chassis, slot)->(feng_id, snap_ip) "
                              f"map (default: {SNAP_MAP_CSV})")
+    parser.add_argument("--measured-cells", default=None,
+                        help=f"Grid cells measured on the sky "
+                             f"(default: {MEASURED_CSV} beside the target)")
     parser.add_argument("--target", default=None,
                         help=f"Target wiring CSV (default: {WIRING_CSV})")
     args = parser.parse_args(argv)
@@ -272,6 +344,7 @@ def main(argv=None):
         target_csv=args.target,
         overrides_csv=args.overrides,
         snap_map_csv=args.snap_map,
+        measured_csv=args.measured_cells,
         dry_run=not args.apply,
         force_pull=args.pull,
         force=args.force,

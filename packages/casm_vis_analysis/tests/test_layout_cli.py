@@ -16,6 +16,7 @@ from __future__ import annotations
 import datetime as dt
 import os
 import sys
+import types
 from pathlib import Path
 
 import pandas as pd
@@ -50,6 +51,7 @@ assert cli.__file__.startswith(str(Path(__file__).resolve().parent.parent)), (
 )
 
 WIRING_COLS = sync.WIRING_COLS
+REAL_BUILD_WIRING_CANDIDATE = sync.build_wiring_candidate
 
 
 # ---------------------------------------------------------------------------
@@ -371,7 +373,7 @@ def _fake_pull_casman(*, offline=False, force=False):
             "downloaded": False, "source": "github"}
 
 
-def _fake_build_wiring_candidate(*, snap_map=None, overrides=None):
+def _fake_build_wiring_candidate(*, snap_map=None, overrides=None, measured=None):
     return _canned_wiring().copy()
 
 
@@ -535,6 +537,24 @@ class TestCliApply:
         assert rc == 0
         assert "nothing to apply" in out
 
+    def test_apply_refuses_a_layout_that_loses_inputs_or_columns(
+            self, tmp_path, monkeypatch, capsys):
+        # The current layout has a column the builder does not write, and one
+        # wired input sits on a plank the survey does not cover.
+        paths = _setup_layout_dir(tmp_path, monkeypatch)
+        pd.read_csv(paths["dated_csv"]).assign(pol=0).to_csv(paths["dated_csv"], index=False)
+        survey = pd.read_csv(paths["positions_csv"])
+        survey[survey["plank"] != "N03"].to_csv(paths["positions_csv"], index=False)
+        before = {p.name: p.read_bytes() for p in paths["layout_dir"].iterdir()}
+
+        assert cli.main(_argv("apply", paths, extra=["--yes"])) == 1
+        err = capsys.readouterr().err
+        assert "1 wired inputs have no surveyed position (planks N03)" in err
+        assert "the new layout has no column pol" in err
+        assert {p.name: p.read_bytes() for p in paths["layout_dir"].iterdir()} == before
+
+        assert cli.main(_argv("apply", paths, extra=["--yes", "--force"])) == 0
+
 
 # ---------------------------------------------------------------------------
 # 5. Regression: numeric slot column survives the current-layout CSV round-trip
@@ -567,7 +587,7 @@ class TestCliNumericSlotCsvRoundTrip:
         monkeypatch.setattr(cli, "pull_casman", _fake_pull_casman)
         wiring = _canned_wiring_numeric_slot()
         monkeypatch.setattr(cli, "build_wiring_candidate",
-                            lambda *, snap_map=None, overrides=None: wiring.copy())
+                            lambda *, snap_map=None, overrides=None, measured=None: wiring.copy())
         monkeypatch.delenv("CASM_LAYOUT_DIR", raising=False)
 
         layout_dir = tmp_path / "layouts"
@@ -658,3 +678,88 @@ class TestCliPreview:
 
         pd.testing.assert_frame_equal(
             pd.read_csv(out_csv), pd.read_csv(apply_csv))
+
+
+# ---------------------------------------------------------------------------
+# 7. Grid cells measured on the sky
+# ---------------------------------------------------------------------------
+
+def _casman_wiring(elements=("E1", "E2", "E3", "E4")):
+    """Four inputs of one plank as CAsMan gives them, ADC 0, 2, 4, 6."""
+    return pd.DataFrame([
+        {"snap_ip": "192.0.2.5", "chassis": 1, "slot": "S1", "feng_id": 5, "adc": 2 * i,
+         "plank": "N21", "element": element, "functional": 1, "comments": "from casman"}
+        for i, element in enumerate(elements)], columns=WIRING_COLS)
+
+
+def _measured():
+    """The sky puts neighbouring columns the other way round."""
+    return pd.DataFrame([
+        {"chassis": 1, "slot": "S1", "adc": 2 * i, "plank": "N21", "element": seen,
+         "casman_plank": "N21", "casman_element": named}
+        for i, (named, seen) in enumerate([("E1", "E2"), ("E2", "E1"), ("E3", "E4"), ("E4", "E3")])])
+
+
+class TestMeasuredCells:
+    ON_THE_SKY = ["E2", "E1", "E4", "E3"]
+
+    def test_inputs_go_to_the_measured_cell(self):
+        casman = _casman_wiring()
+        out = sync.apply_measured_cells(casman, _measured())
+        assert out["element"].tolist() == self.ON_THE_SKY
+        assert out["comments"][0] == "from casman; measured at N21 E2, CAsMan says N21 E1"
+        unmoved = ["snap_ip", "chassis", "slot", "feng_id", "adc", "plank", "functional"]
+        pd.testing.assert_frame_equal(out[unmoved], casman[unmoved])
+        assert casman["element"].tolist() == ["E1", "E2", "E3", "E4"]
+
+    @pytest.mark.parametrize("casman", [
+        ["E2", "E1", "E4", "E3"],  # every input corrected in CAsMan
+        ["E2", "E1", "E3", "E4"],  # one pair corrected
+        ["E2", "E2", "E3", "E4"],  # one input of a pair corrected
+    ])
+    def test_a_corrected_casman_is_not_exchanged_again(self, casman):
+        out = sync.apply_measured_cells(_casman_wiring(casman), _measured())
+        assert out["element"].tolist() == self.ON_THE_SKY
+
+    def test_an_input_rewired_since_the_measurement_is_refused(self):
+        with pytest.raises(ValueError, match="S1/A00: CAsMan now N21 E5, was N21 E1, measured N21 E2"):
+            sync.apply_measured_cells(_casman_wiring(["E5", "E2", "E3", "E4"]), _measured())
+
+    def test_two_inputs_on_one_cell_are_refused(self):
+        with pytest.raises(ValueError, match="two inputs on one grid cell"):
+            sync.apply_measured_cells(_casman_wiring(), _measured().iloc[:1])
+
+    def test_inputs_without_a_measurement_keep_the_casman_cell(self):
+        out = sync.apply_measured_cells(_casman_wiring(), _measured().iloc[:2])
+        assert out["element"].tolist() == ["E2", "E1", "E3", "E4"]
+
+    def test_every_command_reads_the_file_in_the_layout_dir(self, tmp_path, monkeypatch, capsys):
+        # Real build_wiring_candidate on a stand-in for the casman package.
+        paths = _setup_layout_dir(tmp_path, monkeypatch)
+        for module in (cli, sync):
+            monkeypatch.setattr(module, "build_wiring_candidate", REAL_BUILD_WIRING_CANDIDATE)
+        grid = {f"ANT{i}": (2 * i, f"E{i + 1}") for i in range(6)}
+        positions = types.ModuleType("casman.database.antenna_positions")
+        positions.get_all_antenna_positions = lambda: [
+            {"antenna_number": a, "grid_code": f"CN021E0{element[1]}"} for a, (_, element) in grid.items()]
+        chain = types.ModuleType("casman.antenna.chain")
+        chain.get_snap_ports_for_antenna = lambda a: {"p1": {"chassis": 1, "slot": "S1", "port": grid[a][0]}}
+        for name, module in {"casman": types.ModuleType("casman"), "casman.database": types.ModuleType("casman.database"),
+                             "casman.antenna": types.ModuleType("casman.antenna"), positions.__name__: positions,
+                             chain.__name__: chain}.items():
+            monkeypatch.setitem(sys.modules, name, module)
+        pd.DataFrame({"chassis": [1], "slot": ["S1"], "feng_id": [5],
+                      "snap_ip": ["192.0.2.5"]}).to_csv(paths["snap_map_csv"], index=False)
+        pd.DataFrame([{"plank": "N21", "element": f"E{n}", "latitude_deg": 37.232, "longitude_deg": -118.29 + n * 4e-6,
+                       "altitude_m": 1222.0, "source": "survey"} for n in range(1, 7)]
+                     ).to_csv(paths["positions_csv"], index=False)
+        _measured().to_csv(paths["layout_dir"] / sync.MEASURED_CSV, index=False)
+
+        assert cli.main(_argv("apply", paths, extra=["--yes"])) == 0
+        assert "4 inputs moved from the CAsMan cell to the measured one" in capsys.readouterr().out
+        layout = pd.read_csv(paths["layout_dir"] / "current").query("functional == 1")
+        assert layout["adc"].tolist() == [0, 2, 4, 6, 8, 10]
+        assert layout["col"].tolist() == [*self.ON_THE_SKY, "E5", "E6"]
+        assert layout.set_index("col")["x"].sort_index().is_monotonic_increasing
+        assert cli.main(_argv("status", paths)) == 0
+        assert "layout is up to date with CAsMan" in capsys.readouterr().out

@@ -17,7 +17,8 @@ downstream tools read. This command wraps the two lower-level stages
   symlink.
 
 Geographic coordinates come from the surveyed positions CSV; CAsMan decides
-which antenna occupies which grid cell and how each feed is wired. A feed is
+which antenna occupies which grid cell and how each feed is wired, except where
+``casm_measured_cells.csv`` gives the cell measured on the sky. A feed is
 keyed by ``(snap, adc)`` and that is the level at which the diff is reported.
 """
 
@@ -42,7 +43,7 @@ from casm_vis_analysis.layout.diff import (
     resolve_current_layout,
     summarize_diff,
 )
-from casm_vis_analysis.layout.sync import build_wiring_candidate
+from casm_vis_analysis.layout.sync import build_wiring_candidate, read_measured_cells
 
 
 def _release_line(info: dict) -> str:
@@ -63,7 +64,7 @@ class _Context:
     """Everything the shared core computes for a subcommand."""
 
     def __init__(self, cand_wiring, cand_layout, cur_path, cur_df,
-                 wiring_csv, overrides_csv, snap_map_csv, positions_csv):
+                 wiring_csv, overrides_csv, snap_map_csv, positions_csv, measured_csv):
         self.cand_wiring = cand_wiring
         self.cand_layout = cand_layout
         self.cur_path = cur_path
@@ -72,6 +73,7 @@ class _Context:
         self.overrides_csv = overrides_csv
         self.snap_map_csv = snap_map_csv
         self.positions_csv = positions_csv
+        self.measured_csv = measured_csv
 
 
 def _prepare(args) -> _Context:
@@ -81,6 +83,7 @@ def _prepare(args) -> _Context:
     overrides_csv = Path(args.overrides) if args.overrides else layout_dir / sync.OVERRIDES_CSV
     snap_map_csv = Path(args.snap_map) if args.snap_map else layout_dir / sync.SNAP_MAP_CSV
     wiring_csv = Path(args.wiring) if args.wiring else layout_dir / sync.WIRING_CSV
+    measured_csv = Path(args.measured_cells) if args.measured_cells else layout_dir / sync.MEASURED_CSV
 
     # When a layout dir is given, point the build stage at it too.
     if args.layout_dir:
@@ -109,10 +112,14 @@ def _prepare(args) -> _Context:
         print(f"overrides: none ({overrides_csv} not found; pure CAsMan output)")
 
     try:
-        cand_wiring = build_wiring_candidate(snap_map=snap_map, overrides=overrides)
+        cand_wiring = build_wiring_candidate(snap_map=snap_map, overrides=overrides,
+                                             measured=read_measured_cells(measured_csv))
     except ImportError as e:
         print(f"error: the 'casman' package is required to build the wiring "
               f"candidate but could not be imported ({e}).", file=sys.stderr)
+        raise SystemExit(1)
+    except ValueError as e:
+        print(f"error: {e}", file=sys.stderr)
         raise SystemExit(1)
 
     # 3. Build the candidate consumer layout frame.
@@ -137,7 +144,7 @@ def _prepare(args) -> _Context:
         cur_df = None
 
     return _Context(cand_wiring, cand_layout, cur_path, cur_df,
-                    wiring_csv, overrides_csv, snap_map_csv, positions_csv)
+                    wiring_csv, overrides_csv, snap_map_csv, positions_csv, measured_csv)
 
 
 def _cmd_status(args) -> int:
@@ -201,6 +208,14 @@ def _cmd_apply(args) -> int:
         print("\nnothing to apply")
         return 0
 
+    losses = build.replacement_losses(ctx.cur_df, ctx.cand_layout, ctx.cand_wiring)
+    if losses and not args.force:
+        print("\nrefusing to replace the current layout:", file=sys.stderr)
+        for loss in losses:
+            print(f"  {loss}", file=sys.stderr)
+        print("(pass --force to write it anyway)", file=sys.stderr)
+        return 1
+
     if not args.yes:
         resp = input("\nApply these changes? [y/N] ")
         if resp.strip().lower() not in ("y", "yes"):
@@ -216,6 +231,7 @@ def _cmd_apply(args) -> int:
             target_csv=ctx.wiring_csv,
             overrides_csv=ctx.overrides_csv,
             snap_map_csv=ctx.snap_map_csv,
+            measured_csv=ctx.measured_csv,
         )
     except RuntimeError as e:
         print(str(e), file=sys.stderr)
@@ -242,6 +258,9 @@ def _shared_parent() -> argparse.ArgumentParser:
     parent.add_argument("--snap-map", dest="snap_map", default=None,
                         help=f"Trusted (chassis, slot)->(feng_id, snap_ip) map "
                              f"(default: {sync.SNAP_MAP_CSV})")
+    parent.add_argument("--measured-cells", default=None,
+                        help=f"Grid cells measured on the sky "
+                             f"(default: {sync.MEASURED_CSV})")
     parent.add_argument("--wiring", default=None,
                         help=f"Wiring CSV (default: {sync.WIRING_CSV})")
     parent.add_argument("--layout-dir", dest="layout_dir", default=None,
@@ -276,7 +295,9 @@ def main(argv=None):
     p_apply.add_argument("-y", "--yes", action="store_true",
                          help="Skip the interactive confirmation prompt.")
     p_apply.add_argument("--force", action="store_true",
-                         help="Bypass the <5-antenna sanity guard in the wiring sync.")
+                         help="Bypass the <5-antenna sanity guard in the wiring sync and "
+                              "the check that the new layout places every wired "
+                              "input and keeps the current columns.")
 
     args = parser.parse_args(argv)
 
