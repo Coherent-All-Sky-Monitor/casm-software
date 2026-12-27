@@ -6,6 +6,11 @@ versions follow [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- `BaselineSet` and `image_around_source` read each antenna's `vis_index` input.
+  They read `packet_index`, which is another antenna on a layout with gaps.
+
 ## [1.1.0] - 2026-12-26
 
 ### Changed

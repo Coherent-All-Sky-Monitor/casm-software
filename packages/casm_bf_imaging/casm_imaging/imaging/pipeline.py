@@ -610,7 +610,7 @@ def image_around_source(
         df.loc[df["antenna_id"] == a, ["x_m", "y_m", "z_m"]].values[0]
         for a in active
     ], dtype=np.float64)
-    pkt = np.array([int(ant.packet_index(a)) for a in active], dtype=int)
+    inp = np.array([int(ant.vis_index(a)) for a in active], dtype=int)
 
     if verbose:
         print("=" * 60)
@@ -706,7 +706,7 @@ def image_around_source(
     bl_flat_idx = np.empty(n_baseline, dtype=np.int64)
     bl_conj = np.zeros(n_baseline, dtype=bool)
     for k, (i, j) in enumerate(bl_pairs):
-        p_i, p_j = int(pkt[i]), int(pkt[j])
+        p_i, p_j = int(inp[i]), int(inp[j])
         i_min, i_max = (p_i, p_j) if p_i <= p_j else (p_j, p_i)
         bl_flat_idx[k] = triu_flat_index(n_inputs, i_min, i_max)
         bl_conj[k] = (p_i > p_j)
