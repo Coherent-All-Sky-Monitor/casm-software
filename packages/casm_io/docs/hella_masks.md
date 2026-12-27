@@ -51,7 +51,7 @@ threshold below 1e5 sigma. The deployed stage has 1e6 sigma and never fires.
 ## Record files (written by hella)
 
 Enabled by the hella cfg key `MASK_RECORD_DIR <dir>`, normally a line in
-`deploy/hella_extra.cfg`. Optional `MASK_RECORD_CHUNK_GULPS <n>` (default 420,
+`deploy/hella_features.cfg`. Optional `MASK_RECORD_CHUNK_GULPS <n>` (default 420,
 about one hour).
 
 Path: `<dir>/<UTC_START>/hmask_b<beam0:03d>_g<gulp:07d>_p<pid>.hmr`, one file per

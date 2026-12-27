@@ -3,10 +3,8 @@
 casm-software contains the offline analysis packages for the Coherent All-Sky
 Monitor (CASM). Use them to read observing data, analyze visibilities, solve
 calibrations, generate beamformer weights, make images and inject synthetic fast
-radio bursts. The real-time software lives in casm-services. Until
-casm-software makes its first release, casm-services installs these packages in
-editable mode from a casm-software checkout next to its own; after that it pins
-their versions.
+radio bursts. The real-time software lives in casm-services, which
+pins each of these packages to a release tag.
 
 | Directory | Python import | Purpose |
 |---|---|---|

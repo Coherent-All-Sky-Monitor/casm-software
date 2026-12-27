@@ -295,9 +295,9 @@ already be on published `main`.
 casm-software is the offline layer. Nothing here imports a casm-services
 package (`casm_t2`, `casm_t3`, `casm_alerts`, `casm_monitor`,
 `casm_beam_scheduler`, `solar_bot`, `sefd_bot`). casm-services depends on
-these packages, never the other way round: as editable installs from a
-casm-software checkout next to its own until casm-software's first release,
-through pinned versions after it.
+these packages, never the other way round, and pins each one to a release tag.
+A change here reaches the services in three steps: a release, a pull request in
+casm-services that moves the pin, and a new build on the hosts.
 
 ## Tests and site data
 

@@ -102,10 +102,8 @@ The ledger's `inject_utc`, 22:27:24.976 UTC, records when the injection was
 sent. The event time in the plot describes the searched samples, which were
 already buffered. Do not equate the two timestamps.
 
-This replay is a single figure, drawn from the dump as recorded. The raw and masked
-pair described under [Replay with hella's flags applied](#replay-with-hellas-flags-applied)
-is not deployed, so no replay archived by the running system, this one included, has a
-raw twin or a mask file.
+This replay is a single figure, drawn from the dump as recorded. Replays since
+2026-10-14 come as a [raw and masked pair](#replay-with-hellas-flags-applied).
 
 ## Read a miss before diagnosing it
 
@@ -321,14 +319,8 @@ data, metadata, header = inject_into_file("synthetic.fil", dm=50, target_snr=20,
 
 ## Replay with hella's flags applied
 
-Status: built on branch `hella-mask` (casm_t3 `240422f`, casm_t2 `c9d1d86`). Not
-deployed; the deploy waits for operator approval. On the running system a replay is
-one figure, drawn as recorded or, with `clean: hella`, through the offline replica of
-hella's flagging stage.
-
-With the branch, `t3-replay-injection` draws a pair when hella's flag records cover the
-replay window for the injected global beam (illustrative command; the records exist only
-after the deploy):
+`t3-replay-injection` draws a pair when hella's flag records cover the replay window for
+the injected global beam. Hella's records start on 2026-10-14 and are kept for about 24 h:
 
 ```bash
 t3-replay-injection --inject-id 675 \
